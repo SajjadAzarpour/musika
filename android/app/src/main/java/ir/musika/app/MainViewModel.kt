@@ -9,6 +9,8 @@ import androidx.lifecycle.*
 import androidx.media3.common.*
 import androidx.media3.session.*
 import ir.musika.engine.*
+import ir.musika.app.billing.PurchaseResult
+import ir.musika.app.billing.TestBillingProvider
 import ir.musika.app.storage.*
 import ir.musika.app.download.*
 import kotlinx.coroutines.*
@@ -17,6 +19,7 @@ import java.io.File
 
 data class PlayerUiState(
     val candidate: TrackCandidate? = null,
+    val coverUrl: String? = null,
     val isPlaying: Boolean = false,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
@@ -25,8 +28,6 @@ data class PlayerUiState(
     val queue: List<TrackCandidate> = emptyList(),
     val queueIndex: Int = -1,
 )
-
-data class SourceInfo(val id: String, val name: String, val enabled: Boolean)
 
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val graph = (app as MusikaApplication).graph
@@ -39,7 +40,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val results = _results.asStateFlow()
     private val _scores = MutableStateFlow<Map<String, Double>>(emptyMap())
     val scores = _scores.asStateFlow()
-    private val _message = MutableStateFlow("حالت نمونهٔ محلی فعال است؛ منابع زنده پس از آزمون فعال می‌شوند")
+    private val _message = MutableStateFlow("نام آهنگ یا خواننده را جستجو کن")
     val message = _message.asStateFlow()
     private val _searching = MutableStateFlow(false)
     val searching = _searching.asStateFlow()
@@ -47,14 +48,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val player = _player.asStateFlow()
     private val _showPlayer = MutableStateFlow(false)
     val showPlayer = _showPlayer.asStateFlow()
+    private val _premiumUntilMs = MutableStateFlow<Long?>(null)
+    val premiumUntilMs = _premiumUntilMs.asStateFlow()
+    private val _lyrics = MutableStateFlow<String?>(null)
+    val lyrics = _lyrics.asStateFlow()
+    private val _lyricsLoading = MutableStateFlow(false)
+    val lyricsLoading = _lyricsLoading.asStateFlow()
 
     private var searchJob: Job? = null
     private var controller: MediaController? = null
     private val controllerFuture = MediaController.Builder(
         app, SessionToken(app, ComponentName(app, ir.musika.app.playback.PlaybackService::class.java))
     ).buildAsync()
-
-    val sources: List<SourceInfo> by lazy { readSources() }
 
     init {
         controllerFuture.addListener({
@@ -71,6 +76,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         // Reconcile interrupted jobs once per process; never clear live reservations on rotation.
         viewModelScope.launch { if (graph.reconcileOnce.compareAndSet(false, true)) graph.db.music().markInterrupted() }
         viewModelScope.launch {
+            val entitlement = graph.billing.restore()
+            _premiumUntilMs.value = entitlement.expiresAtMs?.takeIf { entitlement.active(System.currentTimeMillis()) }
+        }
+        viewModelScope.launch {
             while (true) {
                 controller?.let { c ->
                     _player.update {
@@ -85,15 +94,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun readSources(): List<SourceInfo> = runCatching {
-        val text = getApplication<Application>().assets.open("sources.json").bufferedReader().use { it.readText() }
-        val array = org.json.JSONObject(text).getJSONArray("sources")
-        (0 until array.length()).map { i ->
-            val o = array.getJSONObject(i)
-            SourceInfo(o.getString("id"), o.optString("displayNameFa", o.getString("id")), o.optBoolean("enabled", false))
-        }
-    }.getOrDefault(emptyList())
-
     fun search(query: String, explore: Boolean = false) {
         if (query.isBlank()) { _message.value = "نام آهنگ یا خواننده را بنویس"; return }
         searchJob?.cancel(); _results.value = emptyList(); _scores.value = emptyMap()
@@ -107,7 +107,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     }
                     is SearchEvent.Playable -> graph.requests[event.audio.url] = event.audio
                     is SearchEvent.Finished -> _message.value = if (event.foundPlayable) "نتیجه آماده است"
-                        else "چیزی پیدا نشد؛ «موزیکا» یا «پاییز» یا «شب» را امتحان کن"
+                        else "چیزی پیدا نشد؛ املای نام آهنگ یا خواننده را بررسی کن"
                     else -> Unit
                 } }
             } finally { _searching.value = false }
@@ -118,8 +118,16 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val saved = graph.db.music().track(candidate.provisionalId)
         if (saved?.localPath != null && File(saved.localPath).isFile)
             return ResolvedAudio(candidate, Uri.fromFile(File(saved.localPath)).toString(), validated = true)
-        check(candidate.sourceId == "demo") { "LIVE_ADAPTER_NOT_ENABLED" }
-        return graph.demo.resolve(candidate).first()
+        // Prefer an already resolved+validated link of this exact result…
+        graph.requests.values.firstOrNull {
+            it.track.provisionalId == candidate.provisionalId && it.validated
+        }?.let { return it }
+        // …then the same recording validated from another source (safe source
+        // switch: identical normalized title), else resolve it fresh.
+        graph.requests.values.firstOrNull {
+            it.validated && PersianText.normalize(it.track.title) == PersianText.normalize(candidate.title)
+        }?.let { return it }
+        return graph.resolveValidated(candidate) ?: error("NO_PLAYABLE_AUDIO")
     }
 
     fun play(candidate: TrackCandidate) = playAll(listOf(candidate), 0)
@@ -163,10 +171,30 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val resolved = audio(queue[index]); graph.requests[resolved.url] = resolved
         val control = controller ?: error("PLAYER_CONNECTING")
         control.setMediaItem(item(queue[index], resolved)); control.prepare(); control.play()
+        val playbackTrack = if (resolved.track.coverUrl != null) resolved.track else queue[index]
         _player.update {
-            it.copy(candidate = queue[index], isPlaying = true, queue = queue, queueIndex = index, positionMs = 0)
+            it.copy(candidate = playbackTrack, coverUrl = resolved.track.coverUrl, isPlaying = true,
+                queue = queue, queueIndex = index, positionMs = 0)
         }
+        _lyrics.value = null
         graph.library.save(queue[index])
+    }
+
+    /** On-demand lyrics from the result's own source page, if it carries one. */
+    fun fetchLyrics() {
+        val candidate = _player.value.candidate ?: return
+        if (_lyricsLoading.value || _lyrics.value != null) return
+        if (!candidate.pageUrl.startsWith("https://")) { _message.value = "برای این آهنگ متن در دسترس نیست"; return }
+        _lyricsLoading.value = true
+        viewModelScope.launch {
+            try {
+                val source = graph.sources.firstOrNull { it.id == candidate.sourceId } as? HtmlMusicSource
+                _lyrics.value = source?.lyrics(candidate)
+                if (_lyrics.value == null) _message.value = "متن آهنگ در صفحهٔ منبع پیدا نشد"
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { _message.value = "دریافت متن آهنگ کامل نشد" }
+            finally { _lyricsLoading.value = false }
+        }
     }
 
     fun toggleShuffle() = action { _player.update { it.copy(shuffle = !it.shuffle) } }
@@ -193,23 +221,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun download(candidate: TrackCandidate) = action {
+        // Resolve first: an unresolvable track must not consume a quota slot.
+        val resolved = graph.requests.values.firstOrNull {
+            it.track.provisionalId == candidate.provisionalId && it.validated
+        } ?: graph.requests.values.firstOrNull {
+            it.validated && PersianText.normalize(it.track.title) == PersianText.normalize(candidate.title)
+        } ?: graph.resolveValidated(candidate) ?: error("NO_PLAYABLE_AUDIO")
         val entitlement = graph.billing.restore()
         val job = graph.downloads.reserve(candidate, entitlement.active(System.currentTimeMillis()))
-        try {
-            graph.downloadRequests[job.id] = graph.demo.resolve(candidate).first()
-            ContextCompat.startForegroundService(
-                getApplication(),
-                Intent(getApplication(), FileDownloadService::class.java).putExtra("downloadId", job.id)
-            )
-            _message.value = "دانلود در صف قرار گرفت"
-        } catch (e: Exception) { graph.downloads.failed(job.id, "START_FAILED"); throw e }
+        graph.downloadRequests[job.id] = resolved
+        ContextCompat.startForegroundService(
+            getApplication(),
+            Intent(getApplication(), FileDownloadService::class.java).putExtra("downloadId", job.id)
+        )
+        _message.value = "دانلود در صف قرار گرفت"
     }
 
     fun retryDownload(job: DownloadEntity) = action {
         val track = graph.db.music().track(job.trackId) ?: error("TRACK_MISSING")
-        check(track.sourceId == "demo") { "LIVE_ADAPTER_NOT_ENABLED" }
         graph.downloads.requeue(job.id)
-        graph.downloadRequests[job.id] = graph.demo.resolve(track.candidate()).first()
+        val resolved = graph.resolveValidated(track.candidate()) ?: error("NO_PLAYABLE_AUDIO")
+        graph.downloadRequests[job.id] = resolved
         ContextCompat.startForegroundService(
             getApplication(),
             Intent(getApplication(), FileDownloadService::class.java).putExtra("downloadId", job.id)
@@ -221,19 +253,22 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         AudioFiles(getApplication()).share(File(path))
     }
 
-    fun shareLink(candidate: TrackCandidate) = action {
-        check(candidate.pageUrl.startsWith("https://")) { "NO_PUBLIC_LINK" }
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"; putExtra(Intent.EXTRA_TEXT, candidate.pageUrl)
+    /** Debug builds: activate the clearly labeled test subscription. Release
+     *  builds keep the unconfigured provider and never fake a purchase. */
+    fun activatePremium() = action {
+        when (val result = graph.billing.purchaseMonthly()) {
+            is PurchaseResult.Purchased -> {
+                _premiumUntilMs.value = result.entitlement.expiresAtMs
+                _message.value = "اشتراک آزمایشی فعال شد؛ دانلود نامحدود در مدت اعتبار"
+            }
+            else -> _message.value = "پرداخت واقعی هنوز به فروشگاه متصل نشده است"
         }
-        getApplication<Application>().startActivity(
-            Intent.createChooser(send, "اشتراک صفحهٔ منبع").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        )
     }
 
-    fun premium() = action {
-        graph.billing.purchaseMonthly()
-        _message.value = "اتصال پرداخت واقعی در این نسخه فعال نیست؛ خریدی انجام نشد"
+    fun deactivatePremium() = action {
+        (graph.billing as? TestBillingProvider)?.deactivate()
+        _premiumUntilMs.value = null
+        _message.value = "اشتراک آزمایشی پایان یافت؛ سهمیهٔ رایگان ۵۰ دانلود فعال شد"
     }
 
     private fun action(block: suspend () -> Unit) { viewModelScope.launch {
@@ -242,8 +277,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             "FREE_LIMIT_REACHED" -> "سهمیهٔ ۵۰ دانلود رایگان پر شده؛ برای آهنگ تازه به اشتراک نیاز داری"
             "FIRST_DOWNLOAD_TRACK" -> "ابتدا آهنگ را دانلود کن"
             "PLAYER_CONNECTING" -> "پخش‌کننده در حال اتصال است؛ دوباره تلاش کن"
-            "LIVE_ADAPTER_NOT_ENABLED" -> "این منبع هنوز آزمون و تأیید نشده؛ فعلاً نمونهٔ محلی فعال است"
-            "NO_PUBLIC_LINK" -> "برای این آهنگ صفحهٔ عمومی وجود ندارد"
+            "NO_PLAYABLE_AUDIO" -> "پخش این نتیجه ممکن نشد؛ فایل صوتی معتبری پیدا نشد"
             "TRACK_MISSING" -> "آهنگ پیدا نشد"
             else -> "عملیات کامل نشد؛ دوباره تلاش کن"
         } }

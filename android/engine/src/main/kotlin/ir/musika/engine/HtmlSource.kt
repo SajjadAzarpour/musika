@@ -23,7 +23,7 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
         val result = http.get(address)
         require(result.status == 200) { "HTTP ${result.status}" }
         val doc = Jsoup.parse(result.text(), result.finalUrl)
-        return parseSearch(doc, id, spec.resultSelector).take(12)
+        return parseSearch(doc, id, spec.resultSelector, http.scope.allHosts).take(12)
     }
     override suspend fun resolve(candidate: TrackCandidate): List<ResolvedAudio> {
         require(candidate.sourceId == id)
@@ -32,24 +32,63 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
         val doc = Jsoup.parse(payload.text(), payload.finalUrl)
         return extractAudio(doc, candidate, spec.audioSelector, http.scope.allHosts)
     }
+    /** Fetch the source page again and pull the lyrics block, when present. */
+    suspend fun lyrics(candidate: TrackCandidate): String? {
+        require(candidate.sourceId == id)
+        val payload = http.get(candidate.pageUrl)
+        if (payload.status != 200) return null
+        return extractLyrics(Jsoup.parse(payload.text(), payload.finalUrl))
+    }
     companion object {
-        fun parseSearch(doc: Document, id: String, selector: String): List<TrackCandidate> = doc.select(selector)
+        /** Cover images are bounded to the source's own domains like any other fetch. */
+        fun coverFor(anchor: org.jsoup.nodes.Element, allowed: Set<String>): String? {
+            val scope = anchor.closest("article") ?: anchor.parent() ?: return null
+            val img = scope.selectFirst("img[src]") ?: return null
+            val url = img.absUrl("src")
+            if (url.isBlank()) return null
+            val host = runCatching { java.net.URI(url).host }.getOrNull() ?: return null
+            if (allowed.none { h -> host == h || host.endsWith(".$h") }) return null
+            return url
+        }
+
+        fun parseSearch(doc: Document, id: String, selector: String, coverHosts: Set<String> = emptySet()): List<TrackCandidate> = doc.select(selector)
             .mapNotNull { anchor ->
                 val url = anchor.absUrl("href")
                 val title = PersianText.cleanDisplayTitle(anchor.text())
-                if (url.isBlank() || title.isBlank()) null else TrackCandidate(id, url, title)
+                if (url.isBlank() || title.isBlank()) null
+                else TrackCandidate(id, url, title, coverUrl = coverFor(anchor, coverHosts))
             }.distinctBy { it.pageUrl }
         fun extractAudio(doc: Document, track: TrackCandidate, selector: String, allowed: Set<String>): List<ResolvedAudio> =
             doc.select(selector).mapNotNull { el ->
                 val url = if (el.hasAttr("src")) el.absUrl("src") else el.absUrl("href")
                 val path = runCatching { java.net.URI(url).path.lowercase() }.getOrNull() ?: return@mapNotNull null
                 if (!listOf(".mp3", ".m4a", ".flac", ".ogg", ".wav").any(path::endsWith)) return@mapNotNull null
-                val host = runCatching { java.net.URI(url).host }.getOrNull()
-                if (host !in allowed) return@mapNotNull null
+                val host = runCatching { java.net.URI(url).host }.getOrNull() ?: return@mapNotNull null
+                if (allowed.none { h -> host == h || host.endsWith(".$h") }) return@mapNotNull null
                 val label = el.text() + " " + url
                 val bitrate = when { "320" in label -> 320; "128" in label -> 128; else -> null }
-                ResolvedAudio(track, url, mapOf("Referer" to doc.location()), allowed, bitrateKbps = bitrate)
+                val cover = runCatching {
+                    doc.selectFirst("meta[property=og:image]")?.attr("content")?.takeIf { it.startsWith("https") }
+                        ?.let { raw ->
+                            val coverHost = runCatching { java.net.URI(raw).host }.getOrNull()
+                            raw.takeIf { coverHost != null && allowed.any { h -> coverHost == h || coverHost.endsWith(".$h") } }
+                        }
+                }.getOrNull()
+                ResolvedAudio(track.copy(coverUrl = cover ?: track.coverUrl), url, mapOf("Referer" to doc.location()), allowed, bitrateKbps = bitrate)
             }.distinctBy { it.url }.sortedByDescending { it.bitrateKbps ?: 0 }.take(4)
+
+        /** Bounded lyrics extraction: long paragraphs from the post body, when
+         *  the page carries them. Returns null when there is no lyrics block. */
+        fun extractLyrics(doc: Document): String? {
+            val blocks = doc.select("article p, .entry-content p, .content p, .lyrics p, .matn p")
+            val lines = blocks.map { it.text().trim() }
+                .filter { it.length >= 25 && !it.startsWith("دانلود") && !it.contains("لینک دانلود") && !it.contains("پخش آنلاین") }
+                // Drop Latin-only site boilerplate lines (Download New Song … etc).
+                .filterNot { Regex("[A-Za-z]{4,}").containsMatchIn(it) && !Regex("[؀-ۿ]{3,}").containsMatchIn(it) }
+                .distinct()
+            if (lines.size < 2) return null
+            return lines.joinToString("\n").take(8000)
+        }
     }
 }
 

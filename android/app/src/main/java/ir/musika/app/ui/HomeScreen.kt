@@ -11,10 +11,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
 
 @Composable
-fun HomeScreen(vm: MainViewModel) {
+fun HomeScreen(vm: MainViewModel, onOpenSearch: () -> Unit) {
     val tracks by vm.tracks.collectAsStateWithLifecycle(initialValue = emptyList())
     val freeUsed by vm.freeUsed.collectAsStateWithLifecycle(initialValue = 0)
-    val demo = listOf("پاییز آرام", "شب روشن", "هم‌مسیر")
+    val premiumUntilMs by vm.premiumUntilMs.collectAsStateWithLifecycle()
+    val premiumActive = (premiumUntilMs ?: 0L) > System.currentTimeMillis()
+    val suggestions = listOf("معین", "داریوش", "شادمهر", "سیاوش قمیشی", "هم‌مسیر")
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -27,19 +29,25 @@ fun HomeScreen(vm: MainViewModel) {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
                     Text("جستجوی سریع", style = MaterialTheme.typography.titleMedium)
                     Text(
-                        "در حالت نمونه، آهنگ‌های ساخته‌شده برای همین بسته را می‌بینی. منابع زنده پس از آزمون و تأیید فعال می‌شوند.",
+                        "یکی را انتخاب کن یا در جستجو نام آهنگ یا خواننده را بنویس.",
                         style = MaterialTheme.typography.bodySmall, color = TextSecondary,
                     )
                     Spacer(Modifier.height(12.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        demo.forEach { name ->
-                            AssistChip(onClick = { vm.search(name) }, label = { Text(name) })
+                        suggestions.take(3).forEach { name ->
+                            AssistChip(onClick = { vm.search(name, explore = true); onOpenSearch() }, label = { Text(name) })
+                        }
+                    }
+                    Spacer(Modifier.height(8.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        suggestions.drop(3).forEach { name ->
+                            AssistChip(onClick = { vm.search(name, explore = true); onOpenSearch() }, label = { Text(name) })
                         }
                     }
                 }
             }
         }
-        if (freeUsed > 0) {
+        if (!premiumActive && freeUsed > 0) {
             item {
                 Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
                     Column(Modifier.fillMaxWidth().padding(16.dp)) {

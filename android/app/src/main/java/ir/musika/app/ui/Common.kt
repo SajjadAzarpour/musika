@@ -12,25 +12,13 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import ir.musika.engine.PersianText
-
-/** Match score in percent with the reason the ranking picked this row (P0: «چرا این نتیجه؟»). */
-@Composable
-fun MatchBadge(score: Double) {
-    val percent = (score * 100).toInt()
-    val label = when {
-        percent >= 80 -> "تطابق قوی"
-        percent >= 50 -> "تطابق عنوان"
-        else -> "تطابق جزئی"
-    }
-    Surface(shape = RoundedCornerShape(8.dp), color = Accent.copy(alpha = 0.14f)) {
-        Text("$label ${persianNumber(percent)}٪", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall, color = Accent)
-    }
-}
 
 @Composable
 fun DemoBadge() {
@@ -48,11 +36,23 @@ fun ArtworkPlaceholder(size: Dp = 48.dp) {
     ) { Icon(Icons.Rounded.MusicNote, null, tint = Accent) }
 }
 
+/** Cover art when the source page provides one; neutral placeholder otherwise. */
+@Composable
+fun TrackCover(coverUrl: String?, size: Dp) {
+    if (coverUrl.isNullOrBlank()) { ArtworkPlaceholder(size); return }
+    AsyncImage(
+        model = coverUrl, contentDescription = null,
+        modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)),
+        contentScale = ContentScale.Crop,
+    )
+}
+
 @Composable
 fun TrackRow(
     title: String,
     artist: String,
     favorite: Boolean,
+    coverUrl: String? = null,
     onPlay: () -> Unit,
     onFavorite: () -> Unit,
     extra: (@Composable RowScope.() -> Unit)? = null,
@@ -60,7 +60,7 @@ fun TrackRow(
     Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ArtworkPlaceholder()
+                TrackCover(coverUrl, 48.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)

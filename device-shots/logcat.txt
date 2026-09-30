@@ -1,0 +1,302 @@
+--------- beginning of main
+10-01 00:40:43.152  5631  5710 D PowerKeeper.Thermal: mBatteryTemperature: 31
+10-01 00:40:43.152  3007  3007 D UCDetectService_8150: action is android.intent.action.BATTERY_CHANGED
+10-01 00:40:43.153  3007  3007 D UCDetectService_8150: onEventReceive6 : USB plug = 1
+10-01 00:40:43.153  3007  3007 D DynamicService:  ACTION_BATTERY_CHANGED change,USB plug = 1
+10-01 00:40:43.159  2986  2986 V DeviceStatisticsService: chargerType=1 batteryLevel=80 totalBatteryCapacity=4892400
+10-01 00:40:43.571 12494 12494 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:dumpsys media_session | grep -m1 -oE 'state=PlaybackState \{state=[0-9]+, position=[0-9]+' '
+10-01 00:40:43.636  4071  4071 D ProcessState: Binder ioctl to enable oneway spam detection failed: Invalid argument
+10-01 00:40:43.669 12494 12494 I adbd    : adbd service requested 'exec:screencap '-p''
+10-01 00:40:43.799  4079  4079 D ProcessState: Binder ioctl to enable oneway spam detection failed: Invalid argument
+10-01 00:40:43.821  4079  4080 D hw-ProcessState: Binder ioctl to enable oneway spam detection failed: Invalid argument
+10-01 00:40:44.607  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:44.607  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 3
+10-01 00:40:44.607  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:44.607  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 3
+10-01 00:40:44.607  3007  3007 D WifiSarController: onStateChanged: type = 2, value = 1
+10-01 00:40:44.642  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:44.725  3007  3308 D FiveGDataOptimize: TxRx: 196, Tx: 103, Rx: 92, Hit: 0
+10-01 00:40:44.729  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:44.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679280076799
+10-01 00:40:46.628  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=0
+10-01 00:40:46.628  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 0
+10-01 00:40:46.628  3007  3007 D WifiSarController: onStateChanged: type = 2, value = 0
+10-01 00:40:46.628  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=0
+10-01 00:40:46.628  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 0
+10-01 00:40:46.658  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:46.738  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:46.900  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679318475811
+10-01 00:40:47.273 13415 13445 D WM-SystemJobScheduler: Scheduling work ID 6d3427b8-332c-471c-a6a1-a5be7af545a8 (slack.telemetry.internal.FlushTelemetryEventsWork), Job ID 459981
+10-01 00:40:47.279  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : com.Slack/androidx.work.impl.background.systemjob.SystemJobService and for client system
+10-01 00:40:47.279  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : com.Slack/androidx.work.impl.background.systemjob.SystemJobServiceare :1
+10-01 00:40:47.280  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : systemare :19
+10-01 00:40:47.283  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10284, uidState = 8
+--------- beginning of system
+10-01 00:40:47.284  1772  2742 W ProcessStats: Tracking association SourceState{ccd5ae5 com.miui.analytics/10134 BTopFgs #1268632} whose proc state 2 is better than process ProcessState{6428285 com.miui.securitycenter.remote/1000 pkg=com.miui.securitycenter} proc state 3 (53 skipped)
+10-01 00:40:47.288  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: startService() is called for servicecom.Slack/androidx.work.impl.background.systemjob.SystemJobService
+10-01 00:40:47.291 13415 13445 D WM-GreedyScheduler: Ignoring {WorkSpec: 18a56e06-f9b6-4947-a2fd-b8f131001a93}. Requires device idle.
+10-01 00:40:47.291 13415 13445 D WM-GreedyScheduler: Ignoring {WorkSpec: 1360dcfb-5cc9-4141-a4f4-846a37217257}. Requires device idle.
+10-01 00:40:47.291 13415 13445 D WM-GreedyScheduler: Starting tracking for 6d3427b8-332c-471c-a6a1-a5be7af545a8
+10-01 00:40:47.294 13415 13440 D WM-WorkConstraintsTrack: NetworkRequestConstraintController register shared callback
+10-01 00:40:47.297  1772  4751 D ConnectivityService: requestNetwork for uid/pid:10284/13415 activeRequest: null callbackRequest: 30994 [NetworkRequest [ REQUEST id=30995, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10284 RequestorUid: 10284 RequestorPkg: com.Slack UnderlyingNetworks: Null] ]] callback flags: 0 order: 2147483647 isUidTracked: false declaredMethods: AVAIL|LOST|NC|BLK
+10-01 00:40:47.301 13415 13415 D WM-SystemJobService: onStartJob for WorkGenerationalId(workSpecId=6d3427b8-332c-471c-a6a1-a5be7af545a8, generation=0)
+10-01 00:40:47.304  1772  2694 D WifiNetworkFactory: got request NetworkRequest [ REQUEST id=30995, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10284 RequestorUid: 10284 RequestorPkg: com.Slack UnderlyingNetworks: Null] ]
+10-01 00:40:47.304  1772  2694 D UntrustedWifiNetworkFactory: got request NetworkRequest [ REQUEST id=30995, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10284 RequestorUid: 10284 RequestorPkg: com.Slack UnderlyingNetworks: Null] ]
+10-01 00:40:47.304  1772  2694 D OemPaidWifiNetworkFactory: got request NetworkRequest [ REQUEST id=30995, [ Capabilities: INTERNET&NOT_RESTRICTED&TRUSTED&NOT_VCN_MANAGED Uid: 10284 RequestorUid: 10284 RequestorPkg: com.Slack UnderlyingNetworks: Null] ]
+10-01 00:40:47.305  1772  2706 D ConnectivityService: NetReassign [30995 : null → 357] [c 0] [a 1] [i 6]
+10-01 00:40:47.307 13415 13563 D WM-WorkConstraintsTrack: NetworkRequestConstraintController onCapabilitiesChanged callback
+10-01 00:40:47.307 13415 13563 D WM-WorkConstraintsTrack: Not dispatching constraint state yet: isBlocked=null, capabilitiesInitialized=true
+10-01 00:40:47.307 13415 13563 D WM-WorkConstraintsTrack: NetworkRequestConstraintController onBlockedStatusChanged callback false
+10-01 00:40:47.308 13415 13440 D WM-Processor: Processor: processing WorkGenerationalId(workSpecId=6d3427b8-332c-471c-a6a1-a5be7af545a8, generation=0)
+10-01 00:40:47.314  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=0
+10-01 00:40:47.314  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 0
+10-01 00:40:47.314  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=0
+10-01 00:40:47.314  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 0
+10-01 00:40:47.321 13415 13415 D WM-WorkerWrapper: Starting work for slack.telemetry.internal.FlushTelemetryEventsWork
+10-01 00:40:47.321 13415 13440 D WM-GreedyScheduler: Constraints met: Scheduling work ID WorkGenerationalId(workSpecId=6d3427b8-332c-471c-a6a1-a5be7af545a8, generation=0)
+10-01 00:40:47.323 13415 13440 D WM-Processor: Work WorkGenerationalId(workSpecId=6d3427b8-332c-471c-a6a1-a5be7af545a8, generation=0) is already enqueued for processing
+10-01 00:40:47.324 13415 13440 I WM-WorkerWrapper: Worker result SUCCESS for Work [ id=6d3427b8-332c-471c-a6a1-a5be7af545a8, class=slack.telemetry.internal.FlushTelemetryEventsWork, tags={ slack.telemetry.internal.FlushTelemetryEventsWork,app_scope,cancel_on_logout } ]
+10-01 00:40:47.326 13415 13415 D WM-Processor: Processor 6d3427b8-332c-471c-a6a1-a5be7af545a8 executed; reschedule = false
+10-01 00:40:47.326 13415 13415 D WM-GreedyScheduler: Stopping tracking for WorkGenerationalId(workSpecId=6d3427b8-332c-471c-a6a1-a5be7af545a8, generation=0)
+10-01 00:40:47.326 13415 13415 D WM-SystemJobService: 6d3427b8-332c-471c-a6a1-a5be7af545a8 executed on JobScheduler
+10-01 00:40:47.328  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: unbindService is called for service : com.Slack/androidx.work.impl.background.systemjob.SystemJobService and for client system
+10-01 00:40:47.328  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of service connections for service: com.Slack/androidx.work.impl.background.systemjob.SystemJobServiceafter removal is 0
+10-01 00:40:47.328  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of client connections for client: systemafter removal is 18
+10-01 00:40:47.328  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: destroyService is called for service : com.Slack/androidx.work.impl.background.systemjob.SystemJobService
+10-01 00:40:47.331  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10284, uidState = 10
+10-01 00:40:47.331 13415 13440 D WM-GreedyScheduler: Cancelling work ID 6d3427b8-332c-471c-a6a1-a5be7af545a8
+10-01 00:40:47.333  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10284, uidState = 19
+10-01 00:40:47.335 13415 13440 D WM-GreedyScheduler: Ignoring {WorkSpec: 18a56e06-f9b6-4947-a2fd-b8f131001a93}. Requires device idle.
+10-01 00:40:47.335 13415 13440 D WM-GreedyScheduler: Ignoring {WorkSpec: 1360dcfb-5cc9-4141-a4f4-846a37217257}. Requires device idle.
+10-01 00:40:47.336 13415 13440 D WM-WorkConstraintsTrack: NetworkRequestConstraintController unregister shared callback
+10-01 00:40:47.339  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiService and for client com.google.android.gms
+10-01 00:40:47.340  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiServiceare :13
+10-01 00:40:47.340  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : com.google.android.gmsare :5
+10-01 00:40:47.340 18856  3304 W ChimeraUtils: Module com.google.android.gms.gcm missing resource null(0)
+10-01 00:40:47.344 18856  3304 I AlarmManager: setExactAndAllowWhileIdle [name: FcmRetry type: 2 triggerAtMillis: 816748337]
+10-01 00:40:47.345  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiService and for client com.google.android.gms
+10-01 00:40:47.345  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiServiceare :13
+10-01 00:40:47.345  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : com.google.android.gmsare :5
+10-01 00:40:47.354  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10275, uidState = 19
+10-01 00:40:47.362  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10275, uidState = 11
+10-01 00:40:47.362  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10195, uidState = 11
+10-01 00:40:47.364  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy and for client org.telegram.messenger
+10-01 00:40:47.364  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxyare :1
+10-01 00:40:47.364  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : org.telegram.messengerare :2
+10-01 00:40:47.366  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: startService() is called for servicecom.google.android.gms/.gcm.PushMessagingRegistrarProxy
+10-01 00:40:47.375  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10275, uidState = 10
+10-01 00:40:47.378  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: startService() is called for serviceorg.telegram.messenger/.GcmPushListenerService
+10-01 00:40:47.379  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: destroyService is called for service : org.telegram.messenger/.GcmPushListenerService
+10-01 00:40:47.384  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10275, uidState = 11
+10-01 00:40:47.386  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: unbindService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy and for client org.telegram.messenger
+10-01 00:40:47.386  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of service connections for service: com.google.android.gms/.gcm.PushMessagingRegistrarProxyafter removal is 0
+10-01 00:40:47.386  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of client connections for client: org.telegram.messengerafter removal is 1
+10-01 00:40:47.386  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: destroyService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy
+10-01 00:40:47.390  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : org.telegram.messenger/.KeepAliveJob and for client system
+10-01 00:40:47.390  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : org.telegram.messenger/.KeepAliveJobare :1
+10-01 00:40:47.390  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : systemare :19
+10-01 00:40:47.391  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10275, uidState = 8
+10-01 00:40:47.391  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: startService() is called for serviceorg.telegram.messenger/.KeepAliveJob
+10-01 00:40:47.394  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10195, uidState = 8
+10-01 00:40:47.591  1772  1963 D HeapUsage Monitor: HeapAllocSize : 98MB; monitorSize : 500MB
+10-01 00:40:47.641  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:47.641  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 3
+10-01 00:40:47.641  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:47.641  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 3
+10-01 00:40:47.641  3007  3007 D WifiSarController: onStateChanged: type = 2, value = 1
+10-01 00:40:47.689  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:47.766  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:47.775 18856  3401 W ChimeraUtils: Module com.google.android.gms.gcm missing resource null(0)
+10-01 00:40:47.779 18856  3401 I AlarmManager: setExactAndAllowWhileIdle [name: FcmRetry type: 2 triggerAtMillis: 816748772]
+10-01 00:40:47.798  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy and for client org.telegram.messenger
+10-01 00:40:47.798  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxyare :1
+10-01 00:40:47.798  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : org.telegram.messengerare :2
+10-01 00:40:47.800  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: startService() is called for servicecom.google.android.gms/.gcm.PushMessagingRegistrarProxy
+10-01 00:40:47.805  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: startService() is called for serviceorg.telegram.messenger/.GcmPushListenerService
+10-01 00:40:47.810  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: unbindService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy and for client org.telegram.messenger
+10-01 00:40:47.810  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of service connections for service: com.google.android.gms/.gcm.PushMessagingRegistrarProxyafter removal is 0
+10-01 00:40:47.810  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of client connections for client: org.telegram.messengerafter removal is 1
+10-01 00:40:47.810  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: destroyService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy
+10-01 00:40:47.814  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: destroyService is called for service : org.telegram.messenger/.GcmPushListenerService
+10-01 00:40:47.824  1772  2693 D MiuiNetworkPolicy: updateLimit mLimitEnabled=false,enabled=true,mNetworkPriorityMode=255
+10-01 00:40:48.649  4333  4415 W DGW     : W[onPingFailure:598] ConnectivityManager ping failure Ping Timeout
+10-01 00:40:48.900  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679356876740
+10-01 00:40:49.665  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=0
+10-01 00:40:49.665  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 0
+10-01 00:40:49.665  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=0
+10-01 00:40:49.665  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 0
+10-01 00:40:49.665  3007  3007 D WifiSarController: onStateChanged: type = 2, value = 0
+10-01 00:40:49.696  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:49.741  3007  3308 D FiveGDataOptimize: TxRx: 375, Tx: 102, Rx: 273, Hit: 0
+10-01 00:40:49.777  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:49.789 18856 31876 I NearbyMediums: No BLE Fast/GATT advertisements found in the latest cycle.
+10-01 00:40:49.790 18856 31876 I NearbyMediums: Current Tracked Scanning Clients are : {NearbyConnections.EnvironmentMonitor, NearbySharing}
+10-01 00:40:50.220  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiService and for client com.google.android.googlequicksearchbox:interactor
+10-01 00:40:50.220  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiServiceare :14
+10-01 00:40:50.220  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : com.google.android.googlequicksearchbox:interactorare :2
+10-01 00:40:50.311  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10133, uidState = 19
+10-01 00:40:50.311  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10132, uidState = 19
+10-01 00:40:50.372  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: unbindService is called for service : com.google.android.gms/.chimera.GmsInternalBoundBrokerService and for client com.google.android.gms
+10-01 00:40:50.373  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of service connections for service: com.google.android.gms/.chimera.GmsInternalBoundBrokerServiceafter removal is 0
+10-01 00:40:50.373  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of client connections for client: com.google.android.gmsafter removal is 4
+10-01 00:40:50.373  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: destroyService is called for service : com.google.android.gms/.chimera.GmsInternalBoundBrokerService
+10-01 00:40:50.374 18856 18856 D BoundBrokerSvc: onUnbind: Intent { act=com.google.android.gms.common.BIND_SHARED_PREFS pkg=com.google.android.gms }
+10-01 00:40:50.680  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=2
+10-01 00:40:50.681  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 2
+10-01 00:40:50.681  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=2
+10-01 00:40:50.681  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 2
+10-01 00:40:50.681  3007  3007 D WifiSarController: onStateChanged: type = 2, value = 1
+10-01 00:40:50.724  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:50.820  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:50.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679395277487
+10-01 00:40:51.309  3007  3007 D UCDetectService_8150: action is android.intent.action.BATTERY_CHANGED
+10-01 00:40:51.309  3007  3007 D UCDetectService_8150: onEventReceive6 : USB plug = 1
+10-01 00:40:51.309  3007  3007 D DynamicService:  ACTION_BATTERY_CHANGED change,USB plug = 1
+10-01 00:40:51.311  2938  2938 D QtiCarrierConfigHelper: WARNING, no carrier configs on phone Id: 0
+10-01 00:40:51.314  5631  5819 D PowerCheckerService: onBatteryChanged, mBatteryLevel = 80, status = 2, level = 80, plug = 1, scale = 100
+10-01 00:40:51.315  4127  4127 I PowerUtils: getSurfaceTemprature temp: 35
+10-01 00:40:51.315  5631  5710 D PowerKeeper.Thermal: mBatteryTemperature: 31
+10-01 00:40:51.317  4127  4127 I PowerSaveService: onReceive: android.intent.action.BATTERY_CHANGED
+10-01 00:40:51.318  4127  4127 I PowerNoticeUI: handleBatteryChanged oldPlugType 1 mPlugType 1 oldBatteryLevel 80 mBatteryLevel 80 temperature 317
+10-01 00:40:51.319  4127  4127 I ChargerBatteryIntelligenceReceiver: onBatteryChanged temperature：31,plugType:1
+10-01 00:40:51.319  2986  2986 V DeviceStatisticsService: chargerType=1 batteryLevel=80 totalBatteryCapacity=4892500
+10-01 00:40:51.338  1122  1122 D DisplayFeatureHal: dataCallback value=<  27.7425, 160.0000,   0.0000>,time=816632328615947, sensor=5, temperature(K)= 160.0000
+10-01 00:40:51.450  1122  1122 D DisplayFeatureHal: dataCallback value=<  39.4875, 228.0000,   0.0000>,time=816632439727249, sensor=5, temperature(K)= 228.0000
+10-01 00:40:51.698  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:51.698  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 3
+10-01 00:40:51.698  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:51.698  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 3
+10-01 00:40:51.737  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:51.825  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:52.712  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=2
+10-01 00:40:52.712  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 2
+10-01 00:40:52.712  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=2
+10-01 00:40:52.712  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 2
+10-01 00:40:52.739  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:52.826  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:52.900  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679433674385
+10-01 00:40:52.970 18856 18856 W ThreadPoolForeg: type=1400 audit(0.0:694549): avc: denied { write } for name="traced_producer" dev="tmpfs" ino=28089 scontext=u:r:gmscore_app:s0:c512,c768 tcontext=u:object_r:traced_producer_socket:s0 tclass=sock_file permissive=0 app=com.google.android.gms
+10-01 00:40:53.726  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:53.726  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 3
+10-01 00:40:53.727  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:53.727  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 3
+10-01 00:40:53.759  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:53.851  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:54.740  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=2
+10-01 00:40:54.740  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 2
+10-01 00:40:54.741  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=2
+10-01 00:40:54.741  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 2
+10-01 00:40:54.756  3007  3308 D FiveGDataOptimize: TxRx: 135, Tx: 111, Rx: 23, Hit: 0
+10-01 00:40:54.784  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:54.870  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:54.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679472075928
+10-01 00:40:55.555  3007  3007 D UCDetectService_8150: action is android.intent.action.BATTERY_CHANGED
+10-01 00:40:55.556  3007  3007 D UCDetectService_8150: onEventReceive6 : USB plug = 1
+10-01 00:40:55.556  3007  3007 D DynamicService:  ACTION_BATTERY_CHANGED change,USB plug = 1
+10-01 00:40:55.557  2938  2938 D QtiCarrierConfigHelper: WARNING, no carrier configs on phone Id: 0
+10-01 00:40:55.558  4127  4127 I PowerUtils: getSurfaceTemprature temp: 35
+10-01 00:40:55.561  4127  4127 I PowerSaveService: onReceive: android.intent.action.BATTERY_CHANGED
+10-01 00:40:55.562  2986  2986 V DeviceStatisticsService: chargerType=1 batteryLevel=80 totalBatteryCapacity=4892500
+10-01 00:40:55.562  4127  4127 I PowerNoticeUI: handleBatteryChanged oldPlugType 1 mPlugType 1 oldBatteryLevel 80 mBatteryLevel 80 temperature 317
+10-01 00:40:55.563  4127  4127 I ChargerBatteryIntelligenceReceiver: onBatteryChanged temperature：31,plugType:1
+10-01 00:40:55.562  5631  5710 D PowerKeeper.Thermal: mBatteryTemperature: 31
+10-01 00:40:55.559  5631  5819 D PowerCheckerService: onBatteryChanged, mBatteryLevel = 80, status = 2, level = 80, plug = 1, scale = 100
+10-01 00:40:56.761  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:56.761  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 3
+10-01 00:40:56.762  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:56.762  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 3
+10-01 00:40:56.804  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:56.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679510475470
+10-01 00:40:56.903  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:57.352  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiService and for client com.google.android.gms
+10-01 00:40:57.352  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiServiceare :14
+10-01 00:40:57.352  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : com.google.android.gmsare :4
+10-01 00:40:57.356  1772  2742 W ProcessStats: Tracking association SourceState{ccd5ae5 com.miui.analytics/10134 BTopFgs #1268667} whose proc state 2 is better than process ProcessState{6428285 com.miui.securitycenter.remote/1000 pkg=com.miui.securitycenter} proc state 3 (179 skipped)
+10-01 00:40:57.358 18856 18856 D BoundBrokerSvc: onRebind: Intent { act=com.google.android.gms.libs.gmscorelogger.service.START dat=chimera-action: cmp=com.google.android.gms/.chimera.PersistentDirectBootAwareApiService }
+10-01 00:40:57.775  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=2
+10-01 00:40:57.776  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 2
+10-01 00:40:57.776  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=2
+10-01 00:40:57.776  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 2
+10-01 00:40:57.801  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:57.890  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:58.707 18856  4087 W ChimeraUtils: Module com.google.android.gms.gcm missing resource null(0)
+10-01 00:40:58.714 18856  4087 I AlarmManager: setExactAndAllowWhileIdle [name: FcmRetry type: 2 triggerAtMillis: 816759706]
+10-01 00:40:58.737  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: bindService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy and for client org.telegram.messenger
+10-01 00:40:58.737  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxyare :1
+10-01 00:40:58.737  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: total connections for client : org.telegram.messengerare :2
+10-01 00:40:58.738  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: startService() is called for servicecom.google.android.gms/.gcm.PushMessagingRegistrarProxy
+10-01 00:40:58.743  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: startService() is called for serviceorg.telegram.messenger/.GcmPushListenerService
+10-01 00:40:58.749  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: destroyService is called for service : org.telegram.messenger/.GcmPushListenerService
+10-01 00:40:58.754  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: unbindService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy and for client org.telegram.messenger
+10-01 00:40:58.754  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of service connections for service: com.google.android.gms/.gcm.PushMessagingRegistrarProxyafter removal is 0
+10-01 00:40:58.754  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of client connections for client: org.telegram.messengerafter removal is 1
+10-01 00:40:58.754  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: destroyService is called for service : com.google.android.gms/.gcm.PushMessagingRegistrarProxy
+10-01 00:40:58.782  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:58.782  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 3
+10-01 00:40:58.782  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=3
+10-01 00:40:58.782  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 3
+10-01 00:40:58.813  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:58.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679548874065
+10-01 00:40:58.901  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:40:59.471  3007  3007 D UCDetectService_8150: action is android.intent.action.BATTERY_CHANGED
+10-01 00:40:59.472  3007  3007 D UCDetectService_8150: onEventReceive6 : USB plug = 1
+10-01 00:40:59.472  3007  3007 D DynamicService:  ACTION_BATTERY_CHANGED change,USB plug = 1
+10-01 00:40:59.474  2938  2938 D QtiCarrierConfigHelper: WARNING, no carrier configs on phone Id: 0
+10-01 00:40:59.475  4127  4127 I PowerUtils: getSurfaceTemprature temp: 35
+10-01 00:40:59.476  4127  4127 I PowerSaveService: onReceive: android.intent.action.BATTERY_CHANGED
+10-01 00:40:59.477  5631  5819 D PowerCheckerService: onBatteryChanged, mBatteryLevel = 80, status = 2, level = 80, plug = 1, scale = 100
+10-01 00:40:59.477  4127  4127 I PowerNoticeUI: handleBatteryChanged oldPlugType 1 mPlugType 1 oldBatteryLevel 80 mBatteryLevel 80 temperature 317
+10-01 00:40:59.477  4127  4127 I ChargerBatteryIntelligenceReceiver: onBatteryChanged temperature：31,plugType:1
+10-01 00:40:59.479  5631  5710 D PowerKeeper.Thermal: mBatteryTemperature: 31
+10-01 00:40:59.485  2986  2986 V DeviceStatisticsService: chargerType=1 batteryLevel=80 totalBatteryCapacity=4892500
+10-01 00:40:59.773  3007  3308 D FiveGDataOptimize: TxRx: 1504, Tx: 1385, Rx: 119, Hit: 0
+10-01 00:40:59.792 18856 31876 I NearbyMediums: No BLE Fast/GATT advertisements found in the latest cycle.
+10-01 00:40:59.793 18856 31876 I NearbyMediums: Current Tracked Scanning Clients are : {NearbyConnections.EnvironmentMonitor, NearbySharing}
+10-01 00:41:00.004  3010  3010 D KeyguardUpdateMonitor: received broadcast android.intent.action.TIME_TICK
+10-01 00:41:00.005  3010  3010 D KeyguardUpdateMonitor: handleTimeUpdate
+10-01 00:41:00.038  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:00.116  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:00.494  1772  2693 I MiuiNetworkPolicy: updateUidState uid = 10247, uidState = 19
+10-01 00:41:00.802  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=2
+10-01 00:41:00.803  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 2
+10-01 00:41:00.803  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=2
+10-01 00:41:00.803  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 2
+10-01 00:41:00.831  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:00.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679587275676
+10-01 00:41:00.906  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:02.826  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=3
+10-01 00:41:02.827  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 3
+10-01 00:41:02.827  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=3
+10-01 00:41:02.827  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 3
+10-01 00:41:02.859  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:02.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679625677064
+10-01 00:41:02.937  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:04.789  3007  3308 D FiveGDataOptimize: TxRx: 1076, Tx: 330, Rx: 746, Hit: 0
+10-01 00:41:04.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679664077756
+10-01 00:41:05.274  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: unbindService is called for service : com.google.android.gms/.chimera.PersistentDirectBootAwareApiService and for client com.google.android.googlequicksearchbox:interactor
+10-01 00:41:05.274  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of service connections for service: com.google.android.gms/.chimera.PersistentDirectBootAwareApiServiceafter removal is 13
+10-01 00:41:05.274  1107  4764 I vendor.qti.hardware.servicetracker@1.2-service: size of client connections for client: com.google.android.googlequicksearchbox:interactorafter removal is 1
+10-01 00:41:05.856  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=2
+10-01 00:41:05.856  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 2
+10-01 00:41:05.856  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=2
+10-01 00:41:05.856  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 2
+10-01 00:41:05.894  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:05.988  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:06.869  3007  3007 D DynamicSarService_8150: PhoneStateListener.onDataActivity: direction=3
+10-01 00:41:06.869  3007  3007 D DynamicSarService_8150: modem state change,messageType: 128 state: 3
+10-01 00:41:06.869  3007  3007 D DynamicService: PhoneStateListener.onDataActivity: direction=3
+10-01 00:41:06.869  3007  3007 D DynamicService: modem or radio power state change,messageType: 128 state: 3
+10-01 00:41:06.899  1078  2734 I sensors-hal: ssc_conn_event_cb:484, event[0] sensor:pedometer  Wakeup msg_id=129, ts=15679702475470
+10-01 00:41:06.901  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:06.992  1053  1053 I SDM     : StrategyImpl::SetIdleTimeoutMs: Idle timeout: active = 70, inactive = 520
+10-01 00:41:07.409  6351  6521 E msys    : E[N WA]WAJMNSStreamImplForceDisconnectSync(586)=>[LogLevel:W] WAJMNSStream/impl/disconnect/force/p=0xb4000074923ce000 (bytesSent=0)(bytesRecv=0)
+10-01 00:41:07.411  6351  6544 E msys    : E[N WA]_WAJMNSStreamImplOnMNSFailure(298)=>[LogLevel:I] WAJMNSStream/impl/callback/onMNSFailure/p=0xb4000074923ce000 (error=TCP connection was closed before it was established)
+10-01 00:41:07.412  6351  6544 E msys    : E[N WA]_WAJMNSStreamImplCreateConnectionReport(202)=>[LogLevel:I] WAJMNSStream/impl/report port=80, connectedIPVersion=0, resolvedIPAddressCount=2, dnsResolutionStartTimeMS=405118467, dnsResolutionEndTimeMS=405118467, dnsCacheHit=Yes, connectStartTimeMS=405118467, connectEndTimeMS=0, proxyConnectStartTimeMS=0, proxyConnectEndTimeMS=0
+10-01 00:41:07.412  6351  6544 E msys    : E[N WA]_WAJMNSStreamImplUpdateStreamState(238)=>[LogLevel:I] WAJMNSStream/impl/state-changed/p=0xb4000074923ce000 (connecting=>disconnected)
+10-01 00:41:07.415  6351  6521 E msys    : E[N WA]_WAJMNSStreamImplMNSTCPStreamCreate(410)=>[LogLevel:I] WAJMNSStream/impl/tcpStreamCreate/MNSStreamRaw/p=0xb4000074923ce200
+10-01 00:41:07.416  6351  6521 E msys    : E[N WA]WAJMNSStreamImplCreate(485)=>[LogLevel:I] WAJMNSStream/impl/create/p=0xb4000074923ce200 (mnsConn=0xb400007476df9700)
+10-01 00:41:07.416  6351  6521 E msys    : E[N WA]_WAJMNSStreamCreateMnsIpsFromIpAddressStrings(98)=>[LogLevel:I] no ip addresses provided, using DNS resolution
+10-01 00:41:07.416  6351  6521 E msys    : E[N WA]WAJMNSStreamImplConnect(513)=>[LogLevel:I] WAJMNSStream/impl/connect/p=0xb4000074923ce200 (endpoint=g-fallback.whatsapp.net:443)(ipAddressCount=0)
+10-01 00:41:07.417  6351  6521 E msys    : E[N WA]_WAJMNSStreamImplUpdateStreamState(238)=>[LogLevel:I] WAJMNSStream/impl/state-changed/p=0xb4000074923ce200 (initial=>connecting)
+10-01 00:41:07.465 12494 12494 I adbd    : adbd service requested 'shell,v2,TERM=xterm-256color,raw:logcat -d -t 300'
+10-01 00:41:07.482  6351  6544 E msys    : E[N mns]_OnResolverSuccess(384)=>Cache refresh succeeded with system DNS resolver. IP count: 2

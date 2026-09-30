@@ -60,6 +60,8 @@ fun MusikaRoot(vm: MainViewModel = viewModel()) {
                                     title = current.title,
                                     artist = current.artist,
                                     isPlaying = player.isPlaying,
+                                    positionMs = player.positionMs,
+                                    durationMs = player.durationMs,
                                     onToggle = vm::togglePlayPause,
                                     onOpen = vm::openPlayer,
                                 )
@@ -84,7 +86,7 @@ fun MusikaRoot(vm: MainViewModel = viewModel()) {
                 ) { padding ->
                     Box(Modifier.fillMaxSize().padding(padding)) {
                         when (tab) {
-                            0 -> HomeScreen(vm)
+                            0 -> HomeScreen(vm, onOpenSearch = { tab = 1 })
                             1 -> SearchScreen(vm, askNotifications)
                             2 -> LibraryScreen(vm, askNotifications)
                             else -> SettingsScreen(vm)
@@ -114,18 +116,42 @@ private fun MusikaTopBar(message: String) {
 }
 
 @Composable
-private fun MiniPlayer(title: String, artist: String, isPlaying: Boolean, onToggle: () -> Unit, onOpen: () -> Unit) {
+private fun MiniPlayer(
+    title: String, artist: String, isPlaying: Boolean,
+    positionMs: Long, durationMs: Long,
+    onToggle: () -> Unit, onOpen: () -> Unit,
+) {
     Surface(color = SurfaceElevated, modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
-        Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            ArtworkPlaceholder(size = 40.dp)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
-                Text(artist, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1)
+        Column {
+            Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                ArtworkPlaceholder(size = 40.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(artist, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1)
+                        if (durationMs > 0) {
+                            Text("${formatDuration(positionMs)} / ${formatDuration(durationMs)}",
+                                style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                        }
+                    }
+                }
+                IconButton(onClick = onToggle) {
+                    Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "پخش یا مکث", tint = Accent)
+                }
             }
-            IconButton(onClick = onToggle) {
-                Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "پخش یا مکث", tint = Accent)
+            if (durationMs > 0) {
+                LinearProgressIndicator(
+                    progress = { (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) },
+                    Modifier.fillMaxWidth().height(2.dp),
+                    color = Accent, trackColor = Background,
+                )
             }
         }
     }
+}
+
+private fun formatDuration(ms: Long): String {
+    val total = ms / 1000
+    return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
 }

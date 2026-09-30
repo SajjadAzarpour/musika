@@ -23,7 +23,8 @@ import ir.musika.engine.TrackCandidate
 @Composable
 fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
-    var explore by rememberSaveable { mutableStateOf(false) }
+    var explore by rememberSaveable { mutableStateOf(true) }
+    val popular = listOf("معین", "داریوش", "شادمهر", "سیاوش قمیشی", "گوگوش")
     val results by vm.results.collectAsStateWithLifecycle()
     val scores by vm.scores.collectAsStateWithLifecycle()
     val searching by vm.searching.collectAsStateWithLifecycle()
@@ -59,23 +60,38 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 FilterChip(selected = explore, onClick = { explore = !explore }, label = { Text("جستجوی همهٔ نتایج") })
                 Spacer(Modifier.width(8.dp))
-                Text("فقط بهترین نتیجه آمادهٔ پخش می‌شود", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Text(
+                    if (explore) "نتیجه‌های همهٔ منابع نشان داده می‌شوند" else "فقط بهترین نتیجه آمادهٔ پخش می‌شود",
+                    style = MaterialTheme.typography.bodySmall, color = TextSecondary,
+                )
             }
         }
-        if (searching) item { Row { CircularProgressIndicator(Modifier.size(28.dp), color = Accent) } }
+        if (searching) item { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(28.dp), color = Accent); Spacer(Modifier.width(12.dp)); Text("در حال جستجو…", color = TextSecondary) } }
         if (results.isEmpty() && !searching) {
             item {
-                EmptyState("نتیجه‌ای نیست. در این نسخه، منبع نمونهٔ محلی فعال است؛ «موزیکا»، «پاییز» یا «شب» را امتحان کن.")
+                EmptyState("نتیجه‌ای نیست. عبارت دیگری را امتحان کن یا یکی از جستجوهای پرجست‌وجو را انتخاب کن:")
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    popular.take(3).forEach { name ->
+                        AssistChip(onClick = { query = name; vm.search(name, explore = true) }, label = { Text(name) })
+                    }
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    popular.drop(3).forEach { name ->
+                        AssistChip(onClick = { query = name; vm.search(name, explore = true) }, label = { Text(name) })
+                    }
+                }
             }
         }
         items(results, key = { it.provisionalId }) { track ->
             ResultCard(
                 track = track,
-                score = scores[track.provisionalId] ?: 0.0,
                 onPlay = { vm.play(track) },
                 onFavorite = { vm.favorite(track) },
                 onDownload = { askNotifications(); vm.download(track) },
-                onShare = { vm.shareLink(track) },
             )
         }
     }
@@ -84,19 +100,17 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
 @Composable
 private fun ResultCard(
     track: TrackCandidate,
-    score: Double,
     onPlay: () -> Unit,
     onFavorite: () -> Unit,
     onDownload: () -> Unit,
-    onShare: () -> Unit,
 ) {
     Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
         Column(Modifier.fillMaxWidth().padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                ArtworkPlaceholder()
+                TrackCover(track.coverUrl, 56.dp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(displayTitle(track.title), style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                    Text(displayTitle(track.title), style = MaterialTheme.typography.titleMedium, maxLines = 2)
                     Text(track.artist.ifBlank { "هنرمند نامشخص" }, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 }
                 Button(onClick = onPlay, shape = ButtonShape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)) {
@@ -104,14 +118,12 @@ private fun ResultCard(
                 }
             }
             Spacer(Modifier.height(8.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                DemoBadge()
-                MatchBadge(score)
+            if (track.sourceId == "demo") {
+                Row { DemoBadge() }
             }
             Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onDownload) { Text("دانلود") }
                 TextButton(onClick = onFavorite) { Text("علاقه‌مندی") }
-                TextButton(onClick = onShare) { Text("اشتراک لینک") }
             }
         }
     }

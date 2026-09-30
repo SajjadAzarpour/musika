@@ -3,7 +3,9 @@ package ir.musika.app.ui
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
@@ -18,18 +20,25 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import coil.compose.AsyncImage
 import ir.musika.app.MainViewModel
 
 @Composable
 fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
     val player by vm.player.collectAsStateWithLifecycle()
+    val lyrics by vm.lyrics.collectAsStateWithLifecycle()
+    val lyricsLoading by vm.lyricsLoading.collectAsStateWithLifecycle()
     val candidate = player.candidate ?: return
     BackHandler { vm.closePlayer() }
     var dragging by remember { mutableStateOf(false) }
     var dragPosition by remember { mutableFloatStateOf(0f) }
+    var showLyrics by remember { mutableStateOf(false) }
     val duration = if (player.durationMs > 0) player.durationMs else 1L
     val sliderValue = if (dragging) dragPosition else (player.positionMs.toFloat() / duration)
 
@@ -45,17 +54,25 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::closePlayer) { Icon(Icons.Rounded.KeyboardArrowDown, "بستن پخش‌کننده", tint = TextPrimary) }
                 Spacer(Modifier.weight(1f))
-                DemoBadge()
+                if (candidate.sourceId == "demo") DemoBadge()
             }
-            Spacer(Modifier.weight(1f))
-            Box(
-                Modifier.size(240.dp).background(Accent.copy(alpha = 0.12f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(Icons.Rounded.MusicNote, null, tint = Accent, modifier = Modifier.size(96.dp))
+            Spacer(Modifier.weight(0.8f))
+            if (player.coverUrl != null) {
+                AsyncImage(
+                    model = player.coverUrl, contentDescription = "کاور آهنگ",
+                    modifier = Modifier.size(240.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop,
+                )
+            } else {
+                Box(
+                    Modifier.size(240.dp).background(Accent.copy(alpha = 0.12f), CircleShape),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(Icons.Rounded.MusicNote, null, tint = Accent, modifier = Modifier.size(96.dp))
+                }
             }
             Spacer(Modifier.height(24.dp))
-            Text(displayTitle(candidate.title), style = MaterialTheme.typography.titleLarge, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(displayTitle(candidate.title), style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
             Text(candidate.artist.ifBlank { "هنرمند نامشخص" }, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
             Spacer(Modifier.height(16.dp))
 
@@ -70,7 +87,8 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(persianTime(player.positionMs), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                Text(persianTime(player.durationMs), style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                Text(if (player.durationMs > 0) persianTime(player.durationMs) else "…",
+                    style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             }
 
             Spacer(Modifier.height(8.dp))
@@ -97,6 +115,7 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
                 TextButton(onClick = { askNotifications(); vm.download(candidate) }) {
                     Icon(Icons.Rounded.Download, null, tint = Accent); Spacer(Modifier.width(4.dp)); Text("دانلود")
                 }
+                TextButton(onClick = { showLyrics = true; vm.fetchLyrics() }) { Text("متن آهنگ") }
             }
             if (player.queue.size > 1) {
                 Text("صف پخش: ${persianNumber(player.queueIndex + 1)} از ${persianNumber(player.queue.size)}",
@@ -104,6 +123,27 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
             }
             Spacer(Modifier.weight(1f))
         }
+    }
+
+    if (showLyrics) {
+        AlertDialog(
+            onDismissRequest = { showLyrics = false },
+            title = { Text("متن آهنگ") },
+            text = {
+                val scroll = rememberScrollState()
+                Column(Modifier.heightIn(max = 420.dp).verticalScroll(scroll)) {
+                    when {
+                        lyricsLoading -> Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            CircularProgressIndicator(Modifier.size(24.dp), color = Accent)
+                            Text("در حال دریافت متن…", color = TextSecondary)
+                        }
+                        lyrics != null -> Text(lyrics!!, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center)
+                        else -> Text("متن آهنگی برای این نتیجه پیدا نشد.", color = TextSecondary)
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { showLyrics = false }) { Text("بستن") } },
+        )
     }
 }
 

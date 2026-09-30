@@ -15,7 +15,10 @@ data class NetworkScope(val pageHosts: Set<String>, val mediaHosts: Set<String>)
         val u = raw.toHttpUrl()
         require(u.scheme == "https" && u.port == 443) { "HTTPS on port 443 required" }
         require(u.username.isEmpty() && u.password.isEmpty()) { "URL credentials forbidden" }
-        require(u.host in if (media) allHosts else pageHosts) { "Unapproved host: ${u.host}" }
+        // Media CDNs live on sibling subdomains (dl5.example.ir …); anything
+        // under an approved domain is allowed, nothing outside it.
+        val allowed = if (media) allHosts else pageHosts
+        require(allowed.any { h -> u.host == h || u.host.endsWith(".$h") }) { "Unapproved host: ${u.host}" }
         require(!u.host.endsWith(".local") && u.host != "localhost")
         return u
     }
@@ -74,7 +77,7 @@ class SafeHttp(val scope: NetworkScope) {
         var safeHeaders = filterHeaders(headers)
         var currentBody = body
         repeat(5) {
-            val request = Request.Builder().url(url).header("User-Agent", "Musika/0.1 (on-device music search)")
+            val request = Request.Builder().url(url).header("User-Agent", USER_AGENT)
                 .apply { safeHeaders.forEach { (k,v) -> header(k,v) }; if (currentBody != null) post(currentBody!!) }.build()
             val result = fetchBounded(request, maxBytes)
             if (result.status in setOf(301,302,303,307,308)) {
@@ -116,6 +119,10 @@ class SafeHttp(val scope: NetworkScope) {
         })
     }
     companion object {
+        // Several reviewed sites reject unknown crawlers outright; a plain mobile
+        // browser UA keeps the bounded HTML fetches compatible.
+        const val USER_AGENT = "Mozilla/5.0 (Linux; Android 12; Mobile) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
+
         fun filterHeaders(headers: Map<String, String>): Map<String, String> {
             val allowed = setOf("accept", "referer", "user-agent", "range", "if-range")
             require(headers.keys.all { it.lowercase() in allowed }) { "Arbitrary headers are not allowed" }
