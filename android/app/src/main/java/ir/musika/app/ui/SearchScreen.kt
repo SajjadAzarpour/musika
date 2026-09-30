@@ -4,12 +4,17 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
@@ -17,11 +22,16 @@ import ir.musika.engine.TrackCandidate
 
 @Composable
 fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
-    var query by remember { mutableStateOf("") }
-    var explore by remember { mutableStateOf(false) }
+    var query by rememberSaveable { mutableStateOf("") }
+    var explore by rememberSaveable { mutableStateOf(false) }
     val results by vm.results.collectAsStateWithLifecycle()
     val scores by vm.scores.collectAsStateWithLifecycle()
     val searching by vm.searching.collectAsStateWithLifecycle()
+    val focusManager = LocalFocusManager.current
+    val runSearch = {
+        focusManager.clearFocus()
+        vm.search(query, explore)
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -34,10 +44,12 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                 Modifier.fillMaxWidth(),
                 label = { Text("نام آهنگ یا خواننده") },
                 singleLine = true, shape = InputShape,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                keyboardActions = KeyboardActions(onSearch = { runSearch() }),
             )
         }
         item {
-            Button(onClick = { vm.search(query, explore) }, Modifier.fillMaxWidth().height(52.dp), shape = ButtonShape) {
+            Button(onClick = { runSearch() }, Modifier.fillMaxWidth().height(52.dp), shape = ButtonShape) {
                 Icon(Icons.Rounded.Search, null)
                 Spacer(Modifier.width(8.dp))
                 Text("جستجو")

@@ -5,7 +5,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MusicNote
@@ -39,12 +38,14 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
             Brush.verticalGradient(listOf(SurfaceElevated, Background))
         ),
     ) {
-        Column(Modifier.fillMaxSize().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::closePlayer) { Icon(Icons.Rounded.KeyboardArrowDown, "بستن پخش‌کننده", tint = TextPrimary) }
                 Spacer(Modifier.weight(1f))
                 DemoBadge()
-                IconButton(onClick = vm::closePlayer) { Icon(Icons.Rounded.Close, "بستن", tint = TextSecondary) }
             }
             Spacer(Modifier.weight(1f))
             Box(

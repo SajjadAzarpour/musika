@@ -9,6 +9,7 @@ import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -20,7 +21,7 @@ import ir.musika.app.storage.TrackEntity
 
 @Composable
 fun LibraryScreen(vm: MainViewModel, askNotifications: () -> Unit) {
-    var section by remember { mutableIntStateOf(0) }
+    var section by rememberSaveable { mutableIntStateOf(0) }
     val sections = listOf("آهنگ‌ها", "آلبوم‌ها", "دانلودها")
 
     Column(Modifier.fillMaxSize()) {
@@ -133,6 +134,7 @@ private fun AlbumDetailDialog(vm: MainViewModel, album: CollectionEntity, onClos
     var albumTracks by remember(album.id) { mutableStateOf<List<TrackEntity>>(emptyList()) }
     LaunchedEffect(album.id) { albumTracks = vm.graph.library.collectionTracksOnce(album.id) }
     var addMode by remember { mutableStateOf(false) }
+    var confirmDelete by remember { mutableStateOf(false) }
     val candidatesForAdd = allTracks.filter { t -> albumTracks.none { it.id == t.id } }
 
     AlertDialog(
@@ -168,7 +170,13 @@ private fun AlbumDetailDialog(vm: MainViewModel, album: CollectionEntity, onClos
             }
         },
         confirmButton = { TextButton(onClick = onClose) { Text("بستن") } },
-        dismissButton = { TextButton(onClick = { vm.deleteAlbum(album.id); onClose() }) { Text("حذف آلبوم") } },
+        dismissButton = {
+            if (confirmDelete) {
+                TextButton(onClick = { vm.deleteAlbum(album.id); onClose() }) { Text("تأیید حذف آلبوم", color = Danger) }
+            } else {
+                TextButton(onClick = { confirmDelete = true }) { Text("حذف آلبوم…", color = TextSecondary) }
+            }
+        },
     )
 }
 

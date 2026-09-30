@@ -1,12 +1,9 @@
 package ir.musika.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Download
-import androidx.compose.material.icons.rounded.DownloadDone
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
@@ -19,7 +16,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ir.musika.engine.PersianText
-import ir.musika.engine.TrackCandidate
 
 /** Match score in percent with the reason the ranking picked this row (P0: «چرا این نتیجه؟»). */
 @Composable
@@ -119,9 +115,4 @@ fun DownloadChip(state: String) {
             style = MaterialTheme.typography.labelSmall,
             color = if (state == "COMPLETED") Accent else TextSecondary)
     }
-}
-
-fun formatMs(ms: Long): String {
-    val totalSeconds = ms / 1000
-    return "${totalSeconds / 60}:${(totalSeconds % 60).toString().padStart(2, '0')}"
 }

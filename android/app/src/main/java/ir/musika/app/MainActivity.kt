@@ -4,7 +4,6 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -20,6 +19,7 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -38,7 +38,7 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun MusikaRoot(vm: MainViewModel = viewModel()) {
-    var tab by remember { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(0) }
     val player by vm.player.collectAsStateWithLifecycle()
     val showPlayer by vm.showPlayer.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
@@ -101,7 +101,9 @@ fun MusikaRoot(vm: MainViewModel = viewModel()) {
 
 @Composable
 private fun MusikaTopBar(message: String) {
-    Column(Modifier.fillMaxWidth().background(Background).padding(horizontal = 20.dp, vertical = 12.dp)) {
+    Column(
+        Modifier.fillMaxWidth().background(Background).statusBarsPadding().padding(horizontal = 20.dp, vertical = 12.dp)
+    ) {
         Text("موزیکا", style = MaterialTheme.typography.headlineLarge, color = Accent)
         Text("موسیقی، به سلیقهٔ تو", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
         if (message.isNotBlank()) {

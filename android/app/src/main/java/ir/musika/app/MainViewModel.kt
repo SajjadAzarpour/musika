@@ -124,10 +124,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun play(candidate: TrackCandidate) = playAll(listOf(candidate), 0)
 
+    /** Starts playback; the mini-player appears and the full player opens on demand. */
     fun playAll(queue: List<TrackCandidate>, index: Int) = action {
         require(queue.isNotEmpty()); require(index in queue.indices)
         playAllInternal(queue, index)
-        _showPlayer.value = true
     }
 
     private fun item(candidate: TrackCandidate, resolved: ResolvedAudio) =

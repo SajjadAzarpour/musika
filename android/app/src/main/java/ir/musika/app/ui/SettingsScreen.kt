@@ -88,7 +88,7 @@ fun SettingsScreen(vm: MainViewModel) {
             Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
                     Text("درباره", style = MaterialTheme.typography.titleMedium)
-                    Text("موزیکا ۰٫۱٫۰ — نسخهٔ پایه", style = MaterialTheme.typography.bodyMedium)
+                    Text("موزیکا ${ir.musika.app.BuildConfig.VERSION_NAME}", style = MaterialTheme.typography.bodyMedium)
                     Text("آهنگ‌های «نمونهٔ محلی» صداهای کوتاه ساخته‌شده برای همین بسته‌اند و آهنگ تجاری نیستند.",
                         style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                 }

@@ -1,6 +1,5 @@
 package ir.musika.app.ui
 
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
@@ -33,8 +32,6 @@ fun persianNumber(value: Int): String {
         for (c in value.toString()) append(if (c.isDigit()) digits[c - '0'] else c)
     }
 }
-
-fun persianPriceToman(): String = "۹۰٬۰۰۰ تومان"
 
 @Composable
 fun MusikaTheme(content: @Composable () -> Unit) {
