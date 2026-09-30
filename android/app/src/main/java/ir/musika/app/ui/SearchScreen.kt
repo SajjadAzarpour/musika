@@ -24,14 +24,16 @@ import ir.musika.engine.TrackCandidate
 fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
     var query by rememberSaveable { mutableStateOf("") }
     var explore by rememberSaveable { mutableStateOf(true) }
+    var lyricsMode by rememberSaveable { mutableStateOf(false) }
     val popular = listOf("معین", "داریوش", "شادمهر", "سیاوش قمیشی", "گوگوش")
+    val lyricExamples = listOf("میشی یه زخم قدیمی رو تنم", "تو اگه بری جات میمونه اثر تو")
     val results by vm.results.collectAsStateWithLifecycle()
     val scores by vm.scores.collectAsStateWithLifecycle()
     val searching by vm.searching.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
     val runSearch = {
         focusManager.clearFocus()
-        vm.search(query, explore)
+        if (lyricsMode) vm.searchLyrics(query) else vm.search(query, explore)
     }
 
     LazyColumn(
@@ -43,7 +45,7 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
             OutlinedTextField(
                 value = query, onValueChange = { query = it },
                 Modifier.fillMaxWidth(),
-                label = { Text("نام آهنگ یا خواننده") },
+                label = { Text(if (lyricsMode) "چند کلمه از متن آهنگ" else "نام آهنگ یا خواننده") },
                 singleLine = true, shape = InputShape,
                 keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                 keyboardActions = KeyboardActions(onSearch = { runSearch() }),
@@ -57,19 +59,43 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
             }
         }
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = explore, onClick = { explore = !explore }, label = { Text("جستجوی همهٔ نتایج") })
-                Spacer(Modifier.width(8.dp))
-                Text(
-                    if (explore) "نتیجه‌های همهٔ منابع نشان داده می‌شوند" else "فقط بهترین نتیجه آمادهٔ پخش می‌شود",
-                    style = MaterialTheme.typography.bodySmall, color = TextSecondary,
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                FilterChip(
+                    selected = !lyricsMode, onClick = { lyricsMode = false },
+                    label = { Text("نام آهنگ/خواننده") },
+                )
+                FilterChip(
+                    selected = lyricsMode, onClick = { lyricsMode = true },
+                    label = { Text("جستجو با متن آهنگ") },
                 )
             }
         }
-        if (searching) item { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(28.dp), color = Accent); Spacer(Modifier.width(12.dp)); Text("در حال جستجو…", color = TextSecondary) } }
-        if (results.isEmpty() && !searching) {
+        if (!lyricsMode) {
             item {
-                EmptyState("نتیجه‌ای نیست. عبارت دیگری را امتحان کن یا یکی از جستجوهای پرجست‌وجو را انتخاب کن:")
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    FilterChip(selected = explore, onClick = { explore = !explore }, label = { Text("جستجوی همهٔ نتایج") })
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (explore) "نتیجه‌های همهٔ منابع نشان داده می‌شوند" else "فقط بهترین نتیجه آمادهٔ پخش می‌شود",
+                        style = MaterialTheme.typography.bodySmall, color = TextSecondary,
+                    )
+                }
+            }
+        }
+        if (searching) item { Row(verticalAlignment = Alignment.CenterVertically) { CircularProgressIndicator(Modifier.size(28.dp), color = Accent); Spacer(Modifier.width(12.dp)); Text("در حال جستجو…", color = TextSecondary) } }
+        if (results.isEmpty() && !searching && lyricsMode) {
+            item { EmptyState("چند کلمهٔ پیوسته از متن آهنگ را بنویس (نه کل آهنگ، نه کلمات پراکنده). نمونه:") }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    lyricExamples.forEach { line ->
+                        AssistChip(onClick = { query = line; vm.searchLyrics(line) }, label = { Text(if (line.length > 24) line.take(22) + "…" else line) })
+                    }
+                }
+            }
+        }
+        if (results.isEmpty() && !searching && !lyricsMode) {
+            item {
+                EmptyState("نتیجه‌ای نیست. عبارت دیگری را امتحان کن یا یکی از جستجوهای پرتکرار را انتخاب کن:")
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

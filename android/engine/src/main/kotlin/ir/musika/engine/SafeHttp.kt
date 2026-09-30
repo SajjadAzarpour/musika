@@ -9,17 +9,25 @@ import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resume
 import kotlin.coroutines.resumeWithException
 
-data class NetworkScope(val pageHosts: Set<String>, val mediaHosts: Set<String>) {
+data class NetworkScope(
+    val pageHosts: Set<String>,
+    val mediaHosts: Set<String>,
+    /** Test-only carve-out: plain HTTP to this scope's own approved hosts
+     *  (MockWebServer binds to a hostname that is not always 127.0.0.1). */
+    val allowLoopbackHttp: Boolean = false,
+) {
     val allHosts: Set<String> get() = pageHosts + mediaHosts
+    private fun loopback(u: HttpUrl) = allowLoopbackHttp && u.scheme == "http" &&
+        allHosts.any { h -> u.host == h || u.host.endsWith(".$h") }
     fun requireAllowed(raw: String, media: Boolean = false): HttpUrl {
         val u = raw.toHttpUrl()
-        require(u.scheme == "https" && u.port == 443) { "HTTPS on port 443 required" }
+        require(loopback(u) || (u.scheme == "https" && u.port == 443)) { "HTTPS on port 443 required" }
         require(u.username.isEmpty() && u.password.isEmpty()) { "URL credentials forbidden" }
         // Media CDNs live on sibling subdomains (dl5.example.ir …); anything
         // under an approved domain is allowed, nothing outside it.
         val allowed = if (media) allHosts else pageHosts
         require(allowed.any { h -> u.host == h || u.host.endsWith(".$h") }) { "Unapproved host: ${u.host}" }
-        require(!u.host.endsWith(".local") && u.host != "localhost")
+        require(loopback(u) || (!u.host.endsWith(".local") && u.host != "localhost"))
         return u
     }
 }
@@ -55,7 +63,10 @@ data class HttpPayload(val finalUrl: String, val status: Int, val headers: Heade
 
 class SafeHttp(val scope: NetworkScope) {
     val client: OkHttpClient = OkHttpClient.Builder()
-        .dns(PublicDns).cookieJar(MemoryCookies())
+        // Test scopes resolve through the system resolver so MockWebServer's
+        // loopback address is reachable; production keeps the hardened DNS.
+        .dns(if (scope.allowLoopbackHttp) Dns.SYSTEM else PublicDns)
+        .cookieJar(MemoryCookies())
         .followRedirects(false).followSslRedirects(false)
         .connectTimeout(6, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
         .callTimeout(12, TimeUnit.SECONDS)

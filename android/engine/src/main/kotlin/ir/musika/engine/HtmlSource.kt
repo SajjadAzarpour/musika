@@ -1,5 +1,6 @@
 package ir.musika.engine
 
+import kotlinx.coroutines.CancellationException
 import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.net.URLEncoder
@@ -39,6 +40,52 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
         if (payload.status != 200) return null
         return extractLyrics(Jsoup.parse(payload.text(), payload.finalUrl))
     }
+
+    /**
+     * Lyrics mode: the user pastes a line they heard. Site search is full-text,
+     * so only pages that truly CONTAIN the normalized phrase survive; tag and
+     * category listings are never songs and are skipped without fetching.
+     * Bounded: [candidatesToCheck] detail fetches per source.
+     */
+    suspend fun searchByLyrics(phrase: String, candidatesToCheck: Int = 3): List<TrackCandidate> {
+        require(spec.enabled) { "Source has not been explicitly enabled" }
+        val wanted = PersianText.normalize(phrase).take(240)
+        if (wanted.isBlank()) return emptyList()
+        val address = spec.searchTemplate.replace("{query}", URLEncoder.encode(phrase.take(240), "UTF-8"))
+        val result = http.get(address)
+        if (result.status != 200) return emptyList()
+        val doc = Jsoup.parse(result.text(), result.finalUrl)
+        val posts = doc.select(spec.resultSelector)
+            .mapNotNull { it.absUrl("href").takeIf(String::isNotBlank) }
+            .filterNot { it.contains("/tag/") || it.contains("/category/") }
+            .distinct()
+            .take(candidatesToCheck)
+        val found = mutableListOf<TrackCandidate>()
+        for (post in posts) {
+            try {
+                val page = http.get(post)
+                if (page.status != 200) continue
+                if (!PersianText.normalize(page.text()).contains(wanted)) continue
+                val pageDoc = Jsoup.parse(page.text(), page.finalUrl)
+                val rawTitle = pageDoc.selectFirst("h1")?.text().takeUnless { it.isNullOrBlank() } ?: pageDoc.title()
+                // «دانلود آهنگ X به نام Y»: the artist is what precedes «به نام»,
+                // read from the RAW title before the boilerplate prefix is stripped.
+                val artist = Regex("آهنگ\\s+(.+?)\\s+به نام\\s").find(rawTitle)?.groupValues?.get(1)?.trim().orEmpty()
+                // «… به نام Y + متن آهنگ» → the song name is Y itself.
+                val songName = Regex("به نام\\s+(.+?)(\\s*\\+|$)").find(rawTitle)?.groupValues?.get(1)?.trim().orEmpty()
+                val title = songName.ifBlank { PersianText.cleanDisplayTitle(rawTitle) }
+                if (title.isBlank()) continue
+                val probe = TrackCandidate(id, post, title, artist)
+                val audio = extractAudio(pageDoc, probe, spec.audioSelector, http.scope.allHosts)
+                found += probe.copy(coverUrl = audio.firstOrNull()?.track?.coverUrl)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                // One bad page must not kill the source's lyrics search.
+            }
+        }
+        return found
+    }
     companion object {
         /** Cover images are bounded to the source's own domains like any other fetch. */
         fun coverFor(anchor: org.jsoup.nodes.Element, allowed: Set<String>): String? {
@@ -68,7 +115,7 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
                 val label = el.text() + " " + url
                 val bitrate = when { "320" in label -> 320; "128" in label -> 128; else -> null }
                 val cover = runCatching {
-                    doc.selectFirst("meta[property=og:image]")?.attr("content")?.takeIf { it.startsWith("https") }
+                    doc.selectFirst("meta[property=og:image]")?.attr("content")?.takeIf { it.startsWith("http") }
                         ?.let { raw ->
                             val coverHost = runCatching { java.net.URI(raw).host }.getOrNull()
                             raw.takeIf { coverHost != null && allowed.any { h -> coverHost == h || coverHost.endsWith(".$h") } }

@@ -15,6 +15,8 @@ import ir.musika.app.storage.*
 import ir.musika.app.download.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withPermit
 import java.io.File
 
 data class PlayerUiState(
@@ -111,6 +113,39 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else -> Unit
                 } }
             } finally { _searching.value = false }
+        }
+    }
+
+    /**
+     * جستجو با متن آهنگ: عبارتِ شنیده‌شده به جستجوی سایت‌ها می‌رود و فقط
+     * صفحه‌هایی نگه داشته می‌شوند که واقعاً همان مصرع را در متنشان دارند.
+     */
+    fun searchLyrics(phrase: String) {
+        if (phrase.isBlank()) { _message.value = "چند کلمه از متن آهنگ را بنویس"; return }
+        searchJob?.cancel(); _results.value = emptyList(); _scores.value = emptyMap()
+        _searching.value = true
+        searchJob = viewModelScope.launch {
+            val gate = Semaphore(3)
+            val workers = graph.sources.filter { it.id != "demo" }.map { source ->
+                launch {
+                    gate.withPermit {
+                        val found = try { (source as? HtmlMusicSource)?.searchByLyrics(phrase) }
+                            catch (e: CancellationException) { throw e }
+                            catch (e: Exception) { null }
+                        if (!found.isNullOrEmpty()) {
+                            _results.update { list ->
+                                (list + found).distinctBy {
+                                    PersianText.normalize(it.title) + "|" + PersianText.normalize(it.artist)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            workers.joinAll()
+            _searching.value = false
+            _message.value = if (_results.value.isEmpty()) "هیچ آهنگی با این متن پیدا نشد؛ متن را دقیق‌تر و کامل‌تر بنویس"
+                else "نتیجه آماده است"
         }
     }
 
