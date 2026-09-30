@@ -1,0 +1,36 @@
+{
+  "colors": {
+    "background": "#091221",
+    "surface": "#132235",
+    "surfaceElevated": "#1B2D43",
+    "primary": "#43E6C5",
+    "onPrimary": "#062720",
+    "text": "#EDF4FA",
+    "textSecondary": "#A3B2C6",
+    "border": "#24374C",
+    "warning": "#F2C47B"
+  },
+  "radius": {
+    "card": 20,
+    "button": 16,
+    "input": 16,
+    "artwork": 16
+  },
+  "spacing": [
+    4,
+    8,
+    12,
+    16,
+    20,
+    24,
+    32
+  ],
+  "screen": {
+    "widthDp": 390,
+    "heightDp": 844,
+    "pixelExportScale": 3
+  },
+  "touchTargetMinDp": 48,
+  "direction": "rtl",
+  "font": "System Persian-compatible sans; no font binaries bundled"
+}

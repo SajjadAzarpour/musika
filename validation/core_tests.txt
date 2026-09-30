@@ -1,0 +1,51 @@
+PASS: Arabic yeh/kaf
+PASS: Persian digits
+PASS: Whitespace and ZWNJ
+PASS: Diacritics
+PASS: English case
+PASS: Display title
+PASS: Exact match
+PASS: Partial match
+PASS: Reject unwanted remix
+PASS: Reject coming soon
+PASS: Requested remix accepted
+PASS: Same recording
+PASS: Missing artist not merged
+PASS: Distinct live version
+PASS: Unknown variant not merged
+PASS: Before free limit
+PASS: At free limit
+PASS: Reservation fills final slot
+PASS: Already acquired no second credit
+PASS: Premium not numerically capped
+PASS: Remaining clamped
+PASS: Price units
+PASS: Expired premium denied
+PASS: Unverified premium denied
+PASS: Active premium allowed
+PASS: Range ignored restarts
+PASS: Valid matching range appends
+PASS: Wrong range rejected
+PASS: Changed ETag restarts
+PASS: Weak ETag restarts
+PASS: 416 rejected
+PASS: MP3 sniff
+PASS: HTML rejected
+PASS: WAV sniff
+PASS: FLAC sniff
+PASS: Robots disallow
+PASS: Robots most specific allow
+PASS: Robots complex requires review
+PASS: Cooldown source rank
+PASS: Successful source rank
+PASS: Only one first playable
+PASS: Wrong fast result loses
+PASS: Losing slow request cancelled
+PASS: Terminal finished emitted
+PASS: Concurrency bounded
+PASS: Explore mode returns all
+PASS: One failure does not kill race
+PASS: Empty source list terminates
+PASS: Total timeout terminates
+
+RESULT: 49 assertions passed. Pure Kotlin core only; Android/HTTP/Room/store not executed.

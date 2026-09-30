@@ -1,0 +1,436 @@
+{
+  "schemaVersion": 1,
+  "note": "20 research candidates, not a popularity ranking or 20 working crawlers. All OFF until reviewed.",
+  "sources": [
+    {
+      "id": "musicfa",
+      "displayNameFa": "موزیکفا",
+      "baseUrl": "https://musics-fa.com/",
+      "aliases": [
+        "https://music-fa.com/"
+      ],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://music-fa.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://musics-fa.com/?s={query}",
+      "pageHosts": [
+        "musics-fa.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Redirect observed to musics-fa.com; homepage includes a download modal. Exact AJAX contract still unverified."
+    },
+    {
+      "id": "upmusics",
+      "displayNameFa": "آپ موزیک",
+      "baseUrl": "https://upmusics.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://upmusics.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://upmusics.com/?s={query}",
+      "pageHosts": [
+        "upmusics.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; search endpoint, selectors and media hosts need device verification."
+    },
+    {
+      "id": "rozmusic",
+      "displayNameFa": "رز موزیک",
+      "baseUrl": "https://rozmusic.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://rozmusic.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://rozmusic.com/?s={query}",
+      "pageHosts": [
+        "rozmusic.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; useful candidate for an HTML adapter, not a validated integration."
+    },
+    {
+      "id": "musico",
+      "displayNameFa": "موزیکو",
+      "baseUrl": "https://musico.ir/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://musico.ir/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://musico.ir/?s={query}",
+      "pageHosts": [
+        "musico.ir"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; audio-link extraction flow unverified."
+    },
+    {
+      "id": "musicdel",
+      "displayNameFa": "موزیکدل",
+      "baseUrl": "https://musicdel.ir/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://musicdel.ir/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://musicdel.ir/?s={query}",
+      "pageHosts": [
+        "musicdel.ir"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; distinguish original, remix and AI cover results."
+    },
+    {
+      "id": "nex1music",
+      "displayNameFa": "نکس وان موزیک",
+      "baseUrl": "https://nex1music.com/",
+      "aliases": [
+        "https://nex1music.ir/"
+      ],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://nex1music.ir/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://nex1music.com/?s={query}",
+      "pageHosts": [
+        "nex1music.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Redirect observed from .ir to .com. Do not trust other numbered/mirror domains automatically."
+    },
+    {
+      "id": "tehranmusic",
+      "displayNameFa": "تهران موزیک",
+      "baseUrl": "https://mytehranmusic.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://mytehranmusic.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://mytehranmusic.com/?s={query}",
+      "pageHosts": [
+        "mytehranmusic.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; candidate archive coverage needs sampling."
+    },
+    {
+      "id": "musicsweb",
+      "displayNameFa": "موزیک وب",
+      "baseUrl": "https://musicsweb.ir/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://musicsweb.ir/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://musicsweb.ir/?s={query}",
+      "pageHosts": [
+        "musicsweb.ir"
+      ],
+      "mediaHosts": [
+        "dl.bir-music.com"
+      ],
+      "notes": "Homepage observed; one publicly rendered MP3 URL referenced dl.bir-music.com. Review CDN per source."
+    },
+    {
+      "id": "download1music",
+      "displayNameFa": "دانلود وان موزیک",
+      "baseUrl": "https://download1music.ir/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://download1music.ir/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://download1music.ir/?s={query}",
+      "pageHosts": [
+        "download1music.ir"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage includes a search field and track entries; search contract not verified."
+    },
+    {
+      "id": "biamusic",
+      "displayNameFa": "بیاموزیک",
+      "baseUrl": "https://biamusic.ir/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://biamusic.ir/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://biamusic.ir/?s={query}",
+      "pageHosts": [
+        "biamusic.ir"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; public download claims are not permission or adapter validation."
+    },
+    {
+      "id": "ahaang",
+      "displayNameFa": "رسانه آهنگ",
+      "baseUrl": "https://ahaang.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://ahaang.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://ahaang.com/?s={query}",
+      "pageHosts": [
+        "ahaang.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage exposes artists, albums, a player, terms, privacy and removal-request links."
+    },
+    {
+      "id": "dibasmusic",
+      "displayNameFa": "دیبا موزیک",
+      "baseUrl": "https://dibasmusic.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://dibasmusic.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://dibasmusic.com/?s={query}",
+      "pageHosts": [
+        "dibasmusic.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage includes audio-player placeholders and coming-soon/demos. Reject incomplete recordings."
+    },
+    {
+      "id": "ganja2music",
+      "displayNameFa": "گانجا۲موزیک",
+      "baseUrl": "https://www.ganja2music.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://www.ganja2music.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://www.ganja2music.com/?s={query}",
+      "pageHosts": [
+        "www.ganja2music.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; English artist/title entries and search fields visible."
+    },
+    {
+      "id": "sevilmusics",
+      "displayNameFa": "سویل موزیک",
+      "baseUrl": "https://sevilmusics.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://sevilmusics.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://sevilmusics.com/?s={query}",
+      "pageHosts": [
+        "sevilmusics.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; song and quality endpoints require a separate audit."
+    },
+    {
+      "id": "musiceman",
+      "displayNameFa": "موزیک من",
+      "baseUrl": "https://musiceman.net/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://musiceman.net/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://musiceman.net/?s={query}",
+      "pageHosts": [
+        "musiceman.net"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; no production download validation performed."
+    },
+    {
+      "id": "birmusic",
+      "displayNameFa": "بیرموزیک",
+      "baseUrl": "https://bir-music.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://bir-music.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://bir-music.com/?s={query}",
+      "pageHosts": [
+        "bir-music.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed; CDN association does not imply every track is available."
+    },
+    {
+      "id": "musictag",
+      "displayNameFa": "موزیک تگ",
+      "baseUrl": "https://musictag.ir/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://musictag.ir/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://musictag.ir/?s={query}",
+      "pageHosts": [
+        "musictag.ir"
+      ],
+      "mediaHosts": [
+        "dl.musictag.ir"
+      ],
+      "notes": "Homepage exposed MP3 320 anchors on dl.musictag.ir; also includes coming-soon posts."
+    },
+    {
+      "id": "musiceto",
+      "displayNameFa": "موزیک تو",
+      "baseUrl": "https://musicetu.com/",
+      "aliases": [
+        "https://musiceto.com/"
+      ],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://musiceto.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://musicetu.com/?s={query}",
+      "pageHosts": [
+        "musicetu.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Redirect observed to musicetu.com. Persist aliases only after review."
+    },
+    {
+      "id": "nicmusic",
+      "displayNameFa": "نیک موزیک",
+      "baseUrl": "https://nicmusic.net/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://nicmusic.net/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://nicmusic.net/?s={query}",
+      "pageHosts": [
+        "nicmusic.net"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed with a short parsed response; deeper inspection particularly important."
+    },
+    {
+      "id": "mihanmusics",
+      "displayNameFa": "میهن موزیک",
+      "baseUrl": "https://mihanmusics.com/",
+      "aliases": [],
+      "checkedAt": "2026-09-30",
+      "evidenceUrl": "https://mihanmusics.com/",
+      "verification": "homepage_observed_via_web",
+      "enabled": false,
+      "adapterStatus": "not_device_tested",
+      "searchContractVerified": false,
+      "downloadVerified": false,
+      "termsReviewed": false,
+      "robotsReviewed": false,
+      "searchTemplateHypothesis": "https://mihanmusics.com/?s={query}",
+      "pageHosts": [
+        "mihanmusics.com"
+      ],
+      "mediaHosts": [],
+      "notes": "Homepage observed with player placeholders and direct-link descriptions; resolver not tested."
+    }
+  ]
+}

@@ -1,0 +1,272 @@
+[
+  {
+    "index": 1,
+    "id": "welcome",
+    "nameFa": "به نواسو خوش آمدی",
+    "file": "01_welcome.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 2,
+    "id": "home",
+    "nameFa": "نواسو",
+    "file": "02_home.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 3,
+    "id": "search",
+    "nameFa": "جستجو",
+    "file": "03_search.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 4,
+    "id": "results",
+    "nameFa": "نتایج جستجو",
+    "file": "04_results.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 5,
+    "id": "track",
+    "nameFa": "جزئیات آهنگ",
+    "file": "05_track.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 6,
+    "id": "player",
+    "nameFa": "در حال پخش",
+    "file": "06_player.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 7,
+    "id": "queue",
+    "nameFa": "صف پخش",
+    "file": "07_queue.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 8,
+    "id": "library",
+    "nameFa": "کتابخانهٔ من",
+    "file": "08_library.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 9,
+    "id": "favorites",
+    "nameFa": "علاقه‌مندی‌ها",
+    "file": "09_favorites.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 10,
+    "id": "albums",
+    "nameFa": "آلبوم‌های من",
+    "file": "10_albums.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 11,
+    "id": "album",
+    "nameFa": "حالِ خوبِ پاییز",
+    "file": "11_album.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 12,
+    "id": "create-album",
+    "nameFa": "آلبوم تازه",
+    "file": "12_create-album.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 13,
+    "id": "downloads",
+    "nameFa": "دانلودشده‌ها",
+    "file": "13_downloads.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 14,
+    "id": "download-queue",
+    "nameFa": "صف دانلود",
+    "file": "14_download-queue.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 15,
+    "id": "sources",
+    "nameFa": "منابع موسیقی",
+    "file": "15_sources.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 16,
+    "id": "source-detail",
+    "nameFa": "بررسی منبع",
+    "file": "16_source-detail.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 17,
+    "id": "plugin",
+    "nameFa": "افزودن بستهٔ منبع",
+    "file": "17_plugin.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 18,
+    "id": "web-resolver",
+    "nameFa": "آماده‌سازی لینک",
+    "file": "18_web-resolver.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 19,
+    "id": "premium",
+    "nameFa": "نواسو پلاس",
+    "file": "19_premium.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 20,
+    "id": "premium-active",
+    "nameFa": "اشتراک من",
+    "file": "20_premium-active.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 21,
+    "id": "settings",
+    "nameFa": "تنظیمات",
+    "file": "21_settings.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 22,
+    "id": "backup",
+    "nameFa": "فضا و پشتیبان‌گیری",
+    "file": "22_backup.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 23,
+    "id": "insights",
+    "nameFa": "داستان شنیدن من",
+    "file": "23_insights.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 24,
+    "id": "offline",
+    "nameFa": "الان آفلاینی",
+    "file": "24_offline.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 25,
+    "id": "share",
+    "nameFa": "اشتراک آهنگ",
+    "file": "25_share.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 26,
+    "id": "free-limit",
+    "nameFa": "دانلودهای رایگان",
+    "file": "26_free-limit.png",
+    "size": [
+      1170,
+      2532
+    ]
+  },
+  {
+    "index": 27,
+    "id": "no-results",
+    "nameFa": "نتیجه‌ای پیدا نشد",
+    "file": "27_no-results.png",
+    "size": [
+      1170,
+      2532
+    ]
+  }
+]

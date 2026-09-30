@@ -1,0 +1,211 @@
+package ir.musika.app.ui
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ir.musika.app.MainViewModel
+import ir.musika.app.storage.CollectionEntity
+import ir.musika.app.storage.DownloadEntity
+import ir.musika.app.storage.TrackEntity
+
+@Composable
+fun LibraryScreen(vm: MainViewModel, askNotifications: () -> Unit) {
+    var section by remember { mutableIntStateOf(0) }
+    val sections = listOf("آهنگ‌ها", "آلبوم‌ها", "دانلودها")
+
+    Column(Modifier.fillMaxSize()) {
+        TabRow(selectedTabIndex = section, containerColor = Background, contentColor = Accent) {
+            sections.forEachIndexed { i, label ->
+                Tab(selected = section == i, onClick = { section = i }, text = { Text(label) })
+            }
+        }
+        when (section) {
+            0 -> TracksSection(vm, askNotifications)
+            1 -> AlbumsSection(vm)
+            else -> DownloadsSection(vm, askNotifications)
+        }
+    }
+}
+
+@Composable
+private fun TracksSection(vm: MainViewModel, askNotifications: () -> Unit) {
+    var onlyFavorites by remember { mutableStateOf(false) }
+    val tracks by vm.tracks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val shown = if (onlyFavorites) tracks.filter { it.favorite } else tracks
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FilterChip(selected = onlyFavorites, onClick = { onlyFavorites = !onlyFavorites },
+                    label = { Text("فقط علاقه‌مندی") })
+            }
+        }
+        if (shown.isEmpty()) {
+            item { EmptyState("کتابخانه خالی است. آهنگ را از جستجو پخش یا دانلود کن تا این‌جا بیاید.") }
+        }
+        items(shown, key = { it.id }) { track ->
+            TrackRow(
+                title = track.title,
+                artist = track.artist.ifBlank { "هنرمند نامشخص" } + if (track.localPath != null) " • دانلودشده" else "",
+                favorite = track.favorite,
+                onPlay = { vm.play(track.candidate()) },
+                onFavorite = { vm.favorite(track.candidate()) },
+                extra = {
+                    TextButton(onClick = { askNotifications(); vm.download(track.candidate()) }) { Text("دانلود") }
+                    TextButton(onClick = { vm.share(track) }) { Text("اشتراک فایل") }
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun AlbumsSection(vm: MainViewModel) {
+    val albums by vm.collections.collectAsStateWithLifecycle(initialValue = emptyList())
+    var createDialog by remember { mutableStateOf(false) }
+    var newTitle by remember { mutableStateOf("") }
+    var openAlbum by remember { mutableStateOf<CollectionEntity?>(null) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item {
+            SectionHeader("آلبوم‌های من", action = {
+                Button(onClick = { createDialog = true }, shape = ButtonShape) {
+                    Icon(Icons.Rounded.Add, null); Spacer(Modifier.width(4.dp)); Text("آلبوم تازه")
+                }
+            })
+        }
+        if (albums.isEmpty()) {
+            item { EmptyState("هنوز آلبومی نساخته‌ای. آلبوم شخصی خودت را بساز و آهنگ‌ها را در آن جمع کن.") }
+        }
+        items(albums, key = { it.id }) { album ->
+            Card(
+                shape = CardShape,
+                colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+                modifier = Modifier.fillMaxWidth(),
+                onClick = { openAlbum = album },
+            ) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    Text(album.title, style = MaterialTheme.typography.titleMedium)
+                    Text("آلبوم شخصی", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                }
+            }
+        }
+    }
+
+    if (createDialog) {
+        AlertDialog(
+            onDismissRequest = { createDialog = false },
+            title = { Text("آلبوم تازه") },
+            text = { OutlinedTextField(newTitle, { newTitle = it }, Modifier.fillMaxWidth(), label = { Text("نام آلبوم") }, singleLine = true) },
+            confirmButton = {
+                TextButton(
+                    onClick = { vm.newAlbum(newTitle); createDialog = false; newTitle = "" },
+                    enabled = newTitle.isNotBlank(),
+                ) { Text("ساختن") }
+            },
+            dismissButton = { TextButton(onClick = { createDialog = false }) { Text("انصراف") } },
+        )
+    }
+    openAlbum?.let { album -> AlbumDetailDialog(vm, album, onClose = { openAlbum = null }) }
+}
+
+@Composable
+private fun AlbumDetailDialog(vm: MainViewModel, album: CollectionEntity, onClose: () -> Unit) {
+    val allTracks by vm.tracks.collectAsStateWithLifecycle(initialValue = emptyList())
+    var albumTracks by remember(album.id) { mutableStateOf<List<TrackEntity>>(emptyList()) }
+    LaunchedEffect(album.id) { albumTracks = vm.graph.library.collectionTracksOnce(album.id) }
+    var addMode by remember { mutableStateOf(false) }
+    val candidatesForAdd = allTracks.filter { t -> albumTracks.none { it.id == t.id } }
+
+    AlertDialog(
+        onDismissRequest = onClose,
+        title = { Text(album.title) },
+        text = {
+            Column {
+                if (albumTracks.isEmpty()) Text("این آلبوم خالی است.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                albumTracks.forEach { track ->
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
+                        Column(Modifier.weight(1f)) {
+                            Text(track.title, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        }
+                        TextButton(onClick = { vm.play(track.candidate()) }) { Text("پخش") }
+                        IconButton(onClick = {
+                            vm.removeFromAlbum(album.id, track.id)
+                            albumTracks = albumTracks.filterNot { it.id == track.id }
+                        }) { Icon(Icons.Rounded.Delete, "حذف از آلبوم", tint = TextSecondary) }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                if (addMode) {
+                    if (candidatesForAdd.isEmpty()) Text("آهنگ تازه‌ای برای افزودن نیست.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    candidatesForAdd.forEach { track ->
+                        TextButton(onClick = {
+                            vm.addToAlbum(album.id, track.candidate())
+                            albumTracks = albumTracks + track
+                        }) { Text("+ " + track.title, maxLines = 1) }
+                    }
+                } else {
+                    TextButton(onClick = { addMode = true }) { Text("افزودن آهنگ…") }
+                }
+            }
+        },
+        confirmButton = { TextButton(onClick = onClose) { Text("بستن") } },
+        dismissButton = { TextButton(onClick = { vm.deleteAlbum(album.id); onClose() }) { Text("حذف آلبوم") } },
+    )
+}
+
+@Composable
+private fun DownloadsSection(vm: MainViewModel, askNotifications: () -> Unit) {
+    val jobs by vm.downloads.collectAsStateWithLifecycle(initialValue = emptyList())
+    val tracks by vm.tracks.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        item { SectionHeader("دانلودها") }
+        if (jobs.isEmpty()) {
+            item { EmptyState("دانلودی در جریان نیست. از جستجو یا کتابخانه، دانلود را شروع کن.") }
+        }
+        items(jobs, key = { it.id }) { job ->
+            val track = tracks.firstOrNull { it.id == job.trackId }
+            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
+                Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    ArtworkPlaceholder(size = 40.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(track?.title ?: "آهنگ", style = MaterialTheme.typography.titleMedium, maxLines = 1)
+                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            DownloadChip(job.state)
+                            job.error?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = TextSecondary) }
+                        }
+                    }
+                    if (job.state in setOf("FAILED", "INTERRUPTED")) {
+                        IconButton(onClick = { askNotifications(); vm.retryDownload(job) }) {
+                            Icon(Icons.Rounded.Refresh, "تلاش دوباره", tint = Accent)
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

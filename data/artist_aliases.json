@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "aliases": [
+    {
+      "canonical": "ابی",
+      "variants": [
+        "Ebi"
+      ]
+    },
+    {
+      "canonical": "شادمهر عقیلی",
+      "variants": [
+        "شادمهر",
+        "Shadmehr",
+        "Shadmehr Aghili"
+      ]
+    },
+    {
+      "canonical": "محسن چاوشی",
+      "variants": [
+        "Mohsen Chavoshi",
+        "Mohsen Chavoushi"
+      ]
+    },
+    {
+      "canonical": "محسن یگانه",
+      "variants": [
+        "Mohsen Yeganeh"
+      ]
+    },
+    {
+      "canonical": "علیرضا طلیسچی",
+      "variants": [
+        "Alireza Talischi",
+        "Alireza Talishchi"
+      ]
+    },
+    {
+      "canonical": "گوگوش",
+      "variants": [
+        "Googoosh"
+      ]
+    },
+    {
+      "canonical": "داریوش",
+      "variants": [
+        "Dariush",
+        "Dariush Eghbali"
+      ]
+    },
+    {
+      "canonical": "همایون شجریان",
+      "variants": [
+        "Homayoun Shajarian"
+      ]
+    }
+  ]
+}

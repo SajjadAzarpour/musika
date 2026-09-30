@@ -1,0 +1,196 @@
+[
+  {
+    "screen": "welcome",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "home",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "search",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "results",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "track",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "player",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "queue",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "library",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "favorites",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "albums",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "album",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "create-album",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "downloads",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "download-queue",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "sources",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "source-detail",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "plugin",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "web-resolver",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "premium",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "premium-active",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "settings",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "backup",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "insights",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "offline",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "share",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "free-limit",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "screen": "no-results",
+    "width": 390,
+    "height": 844,
+    "horizontalOverflow": false,
+    "imagesLoaded": true
+  },
+  {
+    "fixture": "simple_button",
+    "generatedLink": "https://cdn.example.com/generated.mp3?token=fixture",
+    "passed": true
+  }
+]

@@ -1,0 +1,17 @@
+# Gradle / Android
+.gradle/
+**/build/
+local.properties
+*.jks
+*.keystore
+.idea/
+*.iml
+captures/
+.kotlin/
+
+# Local Maven mirror (seeded/extended per machine; see android/BUILD.md)
+local-maven-repo/
+
+# Logs and temp
+*.log
+__pycache__/

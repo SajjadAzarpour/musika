@@ -1,0 +1,99 @@
+package ir.musika.app.storage
+
+import androidx.room.*
+import kotlinx.coroutines.flow.Flow
+import ir.musika.engine.*
+
+@Entity(tableName = "tracks")
+data class TrackEntity(@PrimaryKey val id: String, val sourceId: String, val pageUrl: String,
+    val title: String, val artist: String, val variant: String = "UNKNOWN", val favorite: Boolean = false,
+    val localPath: String? = null, val addedAt: Long = System.currentTimeMillis()) {
+    fun candidate() = TrackCandidate(sourceId, pageUrl, title, artist, Variant.valueOf(variant))
+    companion object { fun from(c: TrackCandidate) = TrackEntity(c.provisionalId, c.sourceId, c.pageUrl, c.title, c.artist, c.variant.name) }
+}
+@Entity(tableName = "collections")
+data class CollectionEntity(@PrimaryKey val id: String, val title: String, val kind: String = "PERSONAL_ALBUM")
+@Entity(tableName = "collection_tracks", primaryKeys = ["collectionId", "trackId"],
+    foreignKeys = [ForeignKey(entity=CollectionEntity::class,parentColumns=["id"],childColumns=["collectionId"],onDelete=ForeignKey.CASCADE),
+        ForeignKey(entity=TrackEntity::class,parentColumns=["id"],childColumns=["trackId"],onDelete=ForeignKey.CASCADE)], indices=[Index("trackId")])
+data class CollectionTrack(val collectionId: String, val trackId: String, val position: Int)
+@Entity(tableName="acquisitions")
+data class Acquisition(@PrimaryKey val trackId: String, val countedFree: Boolean, val acquiredAt: Long)
+@Entity(tableName="downloads", indices=[Index("trackId")])
+data class DownloadEntity(@PrimaryKey val id: String, val trackId: String, val state: String,
+    val reserveFreeSlot: Boolean, val path: String? = null, val error: String? = null, val createdAt: Long = System.currentTimeMillis())
+
+@Dao
+interface MusicDao {
+    @Query("SELECT * FROM tracks ORDER BY addedAt DESC") fun observeTracks(): Flow<List<TrackEntity>>
+    @Query("SELECT * FROM collections ORDER BY title") fun observeCollections(): Flow<List<CollectionEntity>>
+    @Query("SELECT * FROM downloads ORDER BY createdAt DESC") fun observeDownloads(): Flow<List<DownloadEntity>>
+    @Query("SELECT * FROM tracks WHERE id=:id") suspend fun track(id: String): TrackEntity?
+    @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun insertTrack(track: TrackEntity)
+    @Query("UPDATE tracks SET favorite=NOT favorite WHERE id=:id") suspend fun toggleFavorite(id: String)
+    @Query("UPDATE tracks SET localPath=:path WHERE id=:id") suspend fun setLocalPath(id: String,path: String)
+    @Insert suspend fun addCollection(collection: CollectionEntity)
+    @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addToCollection(row: CollectionTrack)
+    @Query("SELECT COALESCE(MAX(position),-1)+1 FROM collection_tracks WHERE collectionId=:collectionId") suspend fun nextPosition(collectionId: String): Int
+    @Query("SELECT t.* FROM tracks t JOIN collection_tracks c ON t.id=c.trackId WHERE c.collectionId=:id ORDER BY c.position") fun collectionTracks(id: String): Flow<List<TrackEntity>>
+    @Query("SELECT t.* FROM tracks t JOIN collection_tracks c ON t.id=c.trackId WHERE c.collectionId=:id ORDER BY c.position") suspend fun collectionTracksOnce(id: String): List<TrackEntity>
+    @Query("DELETE FROM collection_tracks WHERE collectionId=:collectionId AND trackId=:trackId") suspend fun removeFromCollection(collectionId: String,trackId: String)
+    @Query("DELETE FROM collections WHERE id=:id") suspend fun deleteCollection(id: String)
+    @Query("SELECT * FROM acquisitions WHERE trackId=:id") suspend fun acquired(id: String): Acquisition?
+    @Query("SELECT COUNT(*) FROM acquisitions WHERE countedFree=1") suspend fun freeUsed(): Int
+    @Query("SELECT COUNT(*) FROM acquisitions WHERE countedFree=1") fun observeFreeUsed(): Flow<Int>
+    @Query("SELECT COUNT(*) FROM downloads WHERE reserveFreeSlot=1 AND state IN ('QUEUED','RUNNING')") suspend fun reserved(): Int
+    @Query("SELECT * FROM downloads WHERE trackId=:trackId AND state IN ('QUEUED','RUNNING') LIMIT 1") suspend fun active(trackId: String): DownloadEntity?
+    @Query("SELECT * FROM downloads WHERE id=:id") suspend fun download(id: String): DownloadEntity?
+    @Insert suspend fun insertDownload(download: DownloadEntity)
+    @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun acquire(acquisition: Acquisition)
+    @Query("UPDATE downloads SET state=:state,error=:error,path=:path WHERE id=:id") suspend fun updateDownload(id: String,state: String,error: String?=null,path: String?=null)
+    @Query("UPDATE downloads SET state='INTERRUPTED',error='Process was stopped; tap retry' WHERE state IN ('QUEUED','RUNNING')") suspend fun markInterrupted()
+}
+@Database(entities=[TrackEntity::class,CollectionEntity::class,CollectionTrack::class,Acquisition::class,DownloadEntity::class],version=1,exportSchema=true)
+abstract class MusikaDatabase : RoomDatabase() { abstract fun music(): MusicDao }
+
+class LibraryRepository(private val db: MusikaDatabase) {
+    val dao = db.music()
+    suspend fun save(candidate: TrackCandidate): TrackEntity {
+        val value=TrackEntity.from(candidate); dao.insertTrack(value); return dao.track(value.id)!!
+    }
+    suspend fun favorite(candidate: TrackCandidate) = db.withTransaction { val track=save(candidate); dao.toggleFavorite(track.id) }
+    suspend fun newAlbum(title: String): String {
+        require(title.trim().length in 1..80)
+        val id=java.util.UUID.randomUUID().toString(); dao.addCollection(CollectionEntity(id,title.trim()));return id
+    }
+    suspend fun addToAlbum(collectionId: String,candidate: TrackCandidate) = db.withTransaction {
+        val track=save(candidate)
+        dao.addToCollection(CollectionTrack(collectionId,track.id,dao.nextPosition(collectionId)))
+    }
+    // Removing from a personal album never deletes the track file or favorite state.
+    suspend fun removeFromAlbum(collectionId: String,trackId: String) { dao.removeFromCollection(collectionId,trackId) }
+    suspend fun deleteAlbum(collectionId: String) { dao.deleteCollection(collectionId) }
+    suspend fun collectionTracksOnce(collectionId: String): List<TrackEntity> = dao.collectionTracksOnce(collectionId)
+}
+class DownloadRepository(private val db: MusikaDatabase) {
+    private val dao=db.music()
+    suspend fun reserve(track: TrackCandidate,premium: Boolean): DownloadEntity = db.withTransaction {
+        dao.insertTrack(TrackEntity.from(track))
+        val id=track.provisionalId
+        dao.active(id)?.let { return@withTransaction it }
+        val acquired=dao.acquired(id)!=null
+        check(QuotaPolicy.canReserve(premium,acquired,dao.freeUsed(),dao.reserved())) { "FREE_LIMIT_REACHED" }
+        val job=DownloadEntity(java.util.UUID.randomUUID().toString(),id,"QUEUED",!premium && !acquired)
+        dao.insertDownload(job);job
+    }
+    suspend fun completed(id: String,path: String) = db.withTransaction {
+        val job=dao.download(id) ?: error("Missing download")
+        dao.acquire(Acquisition(job.trackId,job.reserveFreeSlot,System.currentTimeMillis()))
+        dao.setLocalPath(job.trackId,path)
+        dao.updateDownload(id,"COMPLETED",path=path)
+    }
+    suspend fun failed(id: String,code: String) { dao.updateDownload(id,"FAILED",error=code) }
+    /** Re-queue a FAILED/INTERRUPTED job without consuming a second quota slot. */
+    suspend fun requeue(id: String) {
+        val job=dao.download(id) ?: error("Missing download")
+        check(job.state in setOf("FAILED","INTERRUPTED","CANCELLED")) { "JOB_NOT_RETRYABLE" }
+        dao.updateDownload(id,"QUEUED",error=null)
+    }
+}

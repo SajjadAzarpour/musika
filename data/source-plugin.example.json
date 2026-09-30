@@ -1,0 +1,46 @@
+{
+  "schemaVersion": 1,
+  "id": "fixture_source",
+  "name": "منبع آزمایشی",
+  "version": 1,
+  "requiresEngineVersion": 1,
+  "enabled": false,
+  "pageHosts": [
+    "example.com"
+  ],
+  "mediaHosts": [
+    "cdn.example.com"
+  ],
+  "search": {
+    "url": "https://example.com/search?q={query}",
+    "itemSelector": "article h2 a"
+  },
+  "resolve": {
+    "steps": [
+      {
+        "type": "follow_link",
+        "selector": "a.download-page"
+      },
+      {
+        "type": "submit_form",
+        "selector": "form#make-link",
+        "allowedFields": [
+          "track_id",
+          "csrf"
+        ],
+        "constants": {}
+      },
+      {
+        "type": "read_audio",
+        "selector": "a.final-audio"
+      }
+    ]
+  },
+  "constraints": {
+    "maxSteps": 5,
+    "maxResponseBytes": 1048576,
+    "maxDurationMs": 10000,
+    "arbitraryCode": false
+  },
+  "note": "SYNTHETIC EXAMPLE ONLY. example.com is not a music service; no real endpoint is asserted."
+}
