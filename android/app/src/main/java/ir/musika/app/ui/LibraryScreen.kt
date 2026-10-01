@@ -84,7 +84,10 @@ private fun FavoritesSection(vm: MainViewModel, askNotifications: () -> Unit) {
                 }
             }
         }
-        if (shown.isEmpty()) item { EmptyState(if (favorites.isEmpty()) "روی قلب کنار یک آهنگ بزن تا اینجا ذخیره شود." else "آهنگی با این فیلتر پیدا نشد.") }
+        if (shown.isEmpty()) item { EmptyState(
+            if (favorites.isEmpty()) "هنوز آهنگ محبوبی نداری." else "نتیجه‌ای پیدا نشد.",
+            if (favorites.isEmpty()) Icons.Rounded.FavoriteBorder else Icons.Rounded.Search,
+        ) }
         items(shown, key = { it.id }) { track ->
             MusicTrackRow(track.candidate(), onPlay = { vm.playAll(shown.map { it.candidate() }, shown.indexOf(track)) }, onMore = { menuTrack = track.candidate() },
                 isCurrent = player.candidate?.provisionalId == track.id, isLoading = player.preparingId == track.id,
@@ -102,7 +105,7 @@ private fun PlaylistsSection(vm: MainViewModel, askNotifications: () -> Unit) {
     var open by remember { mutableStateOf<CollectionEntity?>(null) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         item { SectionHeader("پلی‌لیست‌های تو", action = { IconButton(onClick = { create = true }) { Icon(Icons.Rounded.Add, "ساخت پلی‌لیست", tint = TextPrimary) } }) }
-        if (playlists.isEmpty()) item { EmptyState("برای سفر، ورزش یا هر حال‌وهوا یک پلی‌لیست بساز. از منوی هر آهنگ می‌توانی آن را به پلی‌لیست اضافه کنی.") }
+        if (playlists.isEmpty()) item { EmptyState("هنوز پلی‌لیستی نداری.", Icons.Rounded.LibraryMusic) }
         items(playlists, key = { it.id }) { playlist ->
             Surface(onClick = { open = CollectionEntity(playlist.id, playlist.title) }, color = Color.Transparent) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -146,7 +149,7 @@ private fun PlaylistDetail(vm: MainViewModel, playlist: CollectionEntity, askNot
                 }
                 LazyColumn(Modifier.weight(1f), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     if (adding) {
-                        if (addCandidates.isEmpty()) item { EmptyState("از جستجو، منوی آهنگ را باز کن و «افزودن به پلی‌لیست» را بزن.") }
+                        if (addCandidates.isEmpty()) item { EmptyState("آهنگی برای افزودن نیست.", Icons.Rounded.MusicOff) }
                         items(addCandidates, key = { it.provisionalId }) { t ->
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 TrackCover(t.coverUrl, 48.dp)
@@ -210,7 +213,7 @@ private fun DownloadsSection(vm: MainViewModel, askNotifications: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { SectionHeader("دانلودها") }
-        if (jobs.isEmpty() && preparing.isEmpty()) item { EmptyState("دانلودی در جریان نیست. از جستجو یا کتابخانه، دانلود را شروع کن.") }
+        if (jobs.isEmpty() && preparing.isEmpty()) item { EmptyState("هنوز دانلودی نداری.", Icons.Rounded.Download) }
         items(preparing.values.filter { candidate -> jobs.none { it.trackId == candidate.provisionalId } }, key = { "preparing:" + it.provisionalId }) { track ->
             DownloadProgressCard(track.title, track.artist, null, preparing = true)
         }

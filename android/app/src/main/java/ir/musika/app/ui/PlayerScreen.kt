@@ -57,14 +57,18 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = vm::closePlayer) { Icon(Icons.Rounded.KeyboardArrowDown, "بستن پخش‌کننده", tint = TextPrimary) }
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("در حال پخش از موزیکا", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
-                    Text(if (player.queue.size > 1) "صف پخش تو" else "انتخاب تو", style = MaterialTheme.typography.labelMedium)
+                    Text(if (player.queue.size > 1) "صف پخش · ${persianNumber(player.queue.size)}" else "در حال پخش",
+                        style = MaterialTheme.typography.labelMedium, color = TextSecondary)
                 }
                 IconButton(onClick = { showMenu = true }) { Icon(Icons.Rounded.MoreVert, "گزینه‌های آهنگ", tint = TextPrimary) }
             }
             Spacer(Modifier.height(24.dp))
             TrackCover(player.coverUrl, artSize)
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(12.dp))
+            PlayerVisualizer(vm.graph.visualizer, candidate.provisionalId,
+                active = player.isPlaying && !busy && !showMenu && !showQueue && !showLyrics,
+                modifier = Modifier.width(artSize).height(48.dp))
+            Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(displayTitle(candidate.title), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -94,25 +98,31 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = { askNotifications(); if (job?.state in setOf("FAILED", "INTERRUPTED")) vm.retryDownload(job!!) else vm.download(candidate) },
+                IconButton(onClick = { askNotifications(); if (job?.state in setOf("FAILED", "INTERRUPTED")) vm.retryDownload(job!!) else vm.download(candidate) },
                     enabled = !downloaded && !pending && job?.state !in setOf("QUEUED", "RUNNING")) {
-                    Icon(if (downloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download, null, modifier = Modifier.size(20.dp))
-                    Spacer(Modifier.width(6.dp)); Text(if (downloaded) "دانلودشده" else "دانلود")
+                    Icon(if (downloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
+                        if (downloaded) "دانلودشده" else if (job?.state in setOf("FAILED", "INTERRUPTED")) "تلاش دوباره برای دانلود" else "دانلود",
+                        tint = if (downloaded) Accent else TextPrimary)
                 }
                 Spacer(Modifier.weight(1f))
-                TextButton(onClick = { showQueue = true }) { Icon(Icons.AutoMirrored.Rounded.QueueMusic, null); Spacer(Modifier.width(6.dp)); Text("صف پخش") }
+                IconButton(onClick = { showQueue = true }) {
+                    Icon(Icons.AutoMirrored.Rounded.QueueMusic, "صف پخش · ${persianNumber(player.queue.size)} آهنگ", tint = TextPrimary)
+                }
             }
             if (pending || job?.state in setOf("QUEUED", "RUNNING", "FAILED", "INTERRUPTED")) {
                 DownloadProgressDetails(job, pending)
                 Spacer(Modifier.height(14.dp))
             }
-            Surface(onClick = { showLyrics = true; vm.fetchLyrics() }, shape = RoundedCornerShape(12.dp), color = Color(0xFF316645), modifier = Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Surface(onClick = { showLyrics = true; vm.fetchLyrics() }, shape = CardShape, color = AccentDeep, modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(18.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("متن آهنگ", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
                         Icon(Icons.Rounded.OpenInFull, null, modifier = Modifier.size(18.dp))
                     }
-                    Text(lyrics?.take(150) ?: "کلمات آهنگ را همراه موسیقی دنبال کن.", style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    lyrics?.take(150)?.let { preview ->
+                        Spacer(Modifier.height(10.dp))
+                        Text(preview, style = MaterialTheme.typography.bodyMedium, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             Spacer(Modifier.height(20.dp))

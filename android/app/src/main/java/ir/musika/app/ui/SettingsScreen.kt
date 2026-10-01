@@ -8,7 +8,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Star
+import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -54,7 +54,6 @@ fun SettingsScreen(vm: MainViewModel) {
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("موزیکا پلاس", style = MaterialTheme.typography.titleLarge)
-                                Text("طرح مناسب خودت را انتخاب کن", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                             }
                         }
                     }
@@ -70,7 +69,7 @@ fun SettingsScreen(vm: MainViewModel) {
                                 Text("اشتراک فعال است", style = MaterialTheme.typography.titleMedium, color = Accent)
                                 Text("تأییدشده توسط کافه‌بازار", style = MaterialTheme.typography.labelSmall, color = Accent.copy(alpha = 0.85f))
                                 Text(
-                                    "در مدت اعتبار اشتراک دانلود نامحدود داری؛ فایل‌های قبلی پس از پایان اشتراک حذف نمی‌شوند.",
+                                    "دانلود نامحدود · فایل‌ها پس از پایان اشتراک باقی می‌مانند.",
                                     style = MaterialTheme.typography.bodySmall, color = TextSecondary,
                                 )
                             }
@@ -90,13 +89,13 @@ fun SettingsScreen(vm: MainViewModel) {
                             Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
                             color = Accent, trackColor = SurfaceElevated,
                         )
-                        Text("فعلاً می‌توانی از سهمیهٔ رایگان ۵۰ آهنگ یکتا استفاده کنی.",
-                            style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
                     OutlinedButton(onClick = { vm.refreshSubscription(showMessage = true) },
                         modifier = Modifier.fillMaxWidth(), shape = ButtonShape,
                         enabled = vm.billingConfigured && !billingBusy) {
-                        Text(if (billingBusy) "در حال بررسی اشتراک…" else "بازیابی اشتراک بازار")
+                        Icon(Icons.Rounded.Restore, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text(if (billingBusy) "در حال بررسی…" else "بازیابی اشتراک")
                     }
                     if (billingMessage.isNotBlank()) {
                         Text(billingMessage, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
@@ -108,12 +107,17 @@ fun SettingsScreen(vm: MainViewModel) {
             Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text("سابقهٔ تو", style = MaterialTheme.typography.titleLarge)
-                    Text("سابقهٔ شنیدن و جستجو فقط روی همین گوشی ذخیره می‌شود.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
                     TextButton(onClick = { clearing = "listening" }, enabled = recent.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                        Text("پاک‌کردن سابقهٔ شنیدن · ${persianNumber(recent.size)} آهنگ")
+                        Icon(Icons.Rounded.History, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("شنیدن · ${persianNumber(recent.size)}", Modifier.weight(1f))
+                        Icon(Icons.Rounded.DeleteOutline, "پاک‌کردن سابقهٔ شنیدن", tint = TextSecondary)
                     }
                     TextButton(onClick = { clearing = "search" }, enabled = searches.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
-                        Text("پاک‌کردن جستجوهای اخیر · ${persianNumber(searches.size)} جستجو")
+                        Icon(Icons.Rounded.Search, null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("جستجو · ${persianNumber(searches.size)}", Modifier.weight(1f))
+                        Icon(Icons.Rounded.DeleteOutline, "پاک‌کردن جستجوهای اخیر", tint = TextSecondary)
                     }
                 }
             }

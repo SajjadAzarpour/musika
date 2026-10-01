@@ -5,7 +5,9 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Structured cancellation, bounded source concurrency, and first CORRECT playable result. */
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -19,6 +21,64 @@ class SearchCoordinator(
     private val minimumScore: Double = 1.0
 ) {
     init { require(concurrency in 1..6); require(totalTimeoutMs > 0); require(minimumScore in 0.0..1.0) }
+    val sourceCount: Int get() = sources.size
+
+    /** Searches only the requested source window and leaves audio resolution until playback. */
+    fun searchPage(
+        raw: String,
+        sourceOffset: Int,
+        sourceLimit: Int,
+        maxCandidates: Int = 20,
+        lyricsOnly: Boolean = false,
+    ): Flow<SearchEvent> = channelFlow {
+        require(sourceOffset >= 0 && sourceLimit > 0 && maxCandidates > 0)
+        val query = PersianText.normalize(raw).take(240)
+        val pageSources = sources.drop(sourceOffset).take(sourceLimit)
+        send(SearchEvent.Started(pageSources.size))
+        if (query.isBlank() || pageSources.isEmpty()) { send(SearchEvent.Finished(false)); return@channelFlow }
+
+        val emittedIds = ConcurrentHashMap.newKeySet<String>()
+        val emittedCount = AtomicInteger()
+        val found = AtomicBoolean(false)
+        val gate = Semaphore(concurrency)
+        withTimeoutOrNull(totalTimeoutMs) {
+            supervisorScope {
+                pageSources.forEachIndexed { index, source -> launch {
+                    delay((index / concurrency) * staggerMs)
+                    gate.withPermit {
+                        try {
+                            val inTime = withTimeoutOrNull(sourceTimeoutMs) {
+                                val matches = if (lyricsOnly) {
+                                    (source as? HtmlMusicSource)?.searchByLyrics(query, candidatesToCheck = 1)
+                                        .orEmpty().map { it to 1.0 }
+                                } else {
+                                    source.search(query).take(12)
+                                        .map { it to TrackMatcher.score(query, it) }
+                                        .filter { it.second > 0.0 }
+                                        .sortedByDescending { it.second }
+                                }
+                                for ((candidate, score) in matches) {
+                                    ensureActive()
+                                    if (!emittedIds.add(candidate.provisionalId)) continue
+                                    if (emittedCount.incrementAndGet() > maxCandidates) continue
+                                    found.set(true)
+                                    send(SearchEvent.Candidate(candidate, score))
+                                }
+                                true
+                            }
+                            if (inTime == null) send(SearchEvent.SourceFailed(source.id, "timeout"))
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) {
+                            // Failure payloads intentionally omit URLs, cookies, and search terms.
+                            send(SearchEvent.SourceFailed(source.id, e.javaClass.simpleName))
+                        }
+                    }
+                } }.joinAll()
+            }
+        }
+        send(SearchEvent.Finished(found.get()))
+    }
+
     fun search(raw: String, firstPlayableOnly: Boolean = true): Flow<SearchEvent> = channelFlow {
         val query = PersianText.normalize(raw).take(240)
         send(SearchEvent.Started(sources.size))

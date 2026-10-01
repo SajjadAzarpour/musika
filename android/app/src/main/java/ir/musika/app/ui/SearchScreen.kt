@@ -108,8 +108,7 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Download, null, tint = Accent, modifier = Modifier.size(20.dp))
                             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                                Text("${persianNumber(downloadCount)} دانلود در جریان", style = MaterialTheme.typography.titleSmall)
-                                Text(if (downloadCount == 1) "پیشرفت و وضعیت دانلود را همین‌جا ببین." else if (showAllDownloads) "برای جمع‌کردن فهرست بزن" else "پیشرفت دانلودت همین‌جاست؛ برای همه بزن", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                Text("${persianNumber(downloadCount)} دانلود فعال", style = MaterialTheme.typography.titleSmall)
                             }
                             if (downloadCount > 1) Icon(if (showAllDownloads) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                 if (showAllDownloads) "جمع‌کردن دانلودها" else "دیدن همهٔ دانلودها", tint = TextSecondary)
@@ -127,7 +126,7 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                 item(key = "discover-hero") { SearchDiscoveryHero(lyricsMode) }
                 if (history.isNotEmpty()) {
                     item(key = "history-title") {
-                        SectionHeader("دوباره جستجو کن", action = { TextButton(onClick = vm::clearSearchHistory) { Text("پاک‌کردن همه", color = TextMuted, style = MaterialTheme.typography.labelSmall) } })
+                        SectionHeader("جستجوهای اخیر", action = { IconButton(onClick = vm::clearSearchHistory) { Icon(Icons.Rounded.DeleteOutline, "پاک‌کردن جستجوهای اخیر", tint = TextMuted) } })
                     }
                     item(key = "history") {
                         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -140,26 +139,9 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                         }
                     }
                 }
-                if (lyricsMode) {
-                    item(key = "lyrics-guide") {
-                        Surface(shape = CardShape, color = SurfaceColor, border = BorderStroke(1.dp, Border)) {
-                            Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                                Text("چطور با متن پیداش کنی؟", style = MaterialTheme.typography.titleMedium)
-                                listOf("چند کلمهٔ اصلی از آهنگ را بنویس.", "عبارت را پیوسته بنویس؛ کلمه‌ای را وسطش جا نینداز.", "اگر پیدا نشد، بخش دیگری از متن را امتحان کن.").forEachIndexed { index, tip ->
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Text(persianNumber(index + 1), color = Accent, style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(24.dp))
-                                        Text(tip, style = MaterialTheme.typography.bodyMedium, color = TextSecondary)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                } else {
+                if (!lyricsMode) {
                     item(key = "artists-title") {
-                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            SectionHeader("از اینجا شروع کن")
-                            Text("خواننده‌ای را انتخاب کن تا آهنگ‌هایش را پیدا کنیم.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-                        }
+                        SectionHeader("خواننده‌ها")
                     }
                     item(key = "artists") {
                         val names = listOf("معین", "شادمهر", "داریوش", "گوگوش", "سیاوش قمیشی")
@@ -175,12 +157,13 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                 }
             } else {
                 item(key = "query-header") {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(if (submittedLyricsMode) "جستجو با متن آهنگ" else "جستجو با نام آهنگ یا خواننده", style = MaterialTheme.typography.labelMedium, color = Accent)
+                    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
                         Text("«$submittedQuery»", style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         AnimatedVisibility(editing, enter = fadeIn(tween(160)), exit = fadeOut(tween(100))) {
-                            Text("این نتایج برای جستجوی قبلی‌اند؛ برای عبارت یا حالت جدید، دکمهٔ سبز را بزن.",
-                                color = Warning, style = MaterialTheme.typography.bodySmall)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Icon(Icons.Rounded.Edit, null, tint = Warning, modifier = Modifier.size(15.dp))
+                                Text("جستجوی تازه اعمال نشده", color = Warning, style = MaterialTheme.typography.labelSmall)
+                            }
                         }
                     }
                 }
@@ -200,15 +183,14 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                     }
                     item(key = "result-summary") {
                         SectionHeader("${persianNumber(shown.size)} آهنگ", action = {
-                            TextButton(onClick = { vm.playAll(shown, 0) }, enabled = shown.isNotEmpty()) {
-                                Icon(Icons.Rounded.PlayArrow, null, modifier = Modifier.size(22.dp))
-                                Text("پخش همه", style = MaterialTheme.typography.labelLarge)
+                            IconButton(onClick = { vm.playAll(shown, 0) }, enabled = shown.isNotEmpty()) {
+                                Icon(Icons.Rounded.PlayArrow, "پخش همهٔ نتیجه‌ها", modifier = Modifier.size(25.dp), tint = Accent)
                             }
                         })
                     }
                     if (shown.isEmpty()) item(key = "filter-empty") {
                         SearchEmptyPanel(if (filter == SearchFilter.FAVORITES) "هنوز ذخیره‌شان نکردی" else "هنوز دانلودشان نکردی",
-                            if (filter == SearchFilter.FAVORITES) "از همین نتیجه‌ها آهنگ دلخواهت را انتخاب کن و روی قلب بزن." else "آهنگ‌ها را دانلود کن تا برای پخش آفلاین هم در دسترس باشند.",
+                            if (filter == SearchFilter.FAVORITES) "نتیجه‌های دلخواهت را ذخیره کن." else "نتیجه‌ها را برای پخش آفلاین دانلود کن.",
                             if (filter == SearchFilter.FAVORITES) Icons.Rounded.FavoriteBorder else Icons.Rounded.DownloadForOffline, "دیدن همهٔ نتیجه‌ها") { filter = SearchFilter.ALL }
                     }
                     topResult?.let { track ->
@@ -246,9 +228,9 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                 } else if (!searching) {
                     item(key = "search-empty") {
                         when (outcome) {
-                            SearchOutcome.FAILED -> SearchEmptyPanel("ارتباط برقرار نشد", "اتصال اینترنتت را بررسی کن؛ بعد دوباره همین جستجو را امتحان کن.", Icons.Rounded.WifiOff, "تلاش دوباره", retrySearch)
-                            SearchOutcome.STOPPED -> SearchEmptyPanel("جستجو متوقف شد", "می‌توانی همین عبارت را دوباره جستجو کنی یا عبارت تازه‌ای بنویسی.", Icons.Rounded.PauseCircleOutline, "دوباره جستجو کن", retrySearch)
-                            else -> SearchEmptyPanel("این بار پیداش نکردیم", if (submittedLyricsMode) "چند کلمهٔ پیوسته‌تر یا بخش دیگری از متن را بنویس." else "املای دیگری از نام یا نام خواننده را امتحان کن؛ با متن آهنگ هم می‌توانی بگردی.",
+                            SearchOutcome.FAILED -> SearchEmptyPanel("ارتباط برقرار نشد", "اتصال اینترنت را بررسی کن.", Icons.Rounded.WifiOff, "تلاش دوباره", retrySearch)
+                            SearchOutcome.STOPPED -> SearchEmptyPanel("جستجو متوقف شد", "هر زمان خواستی دوباره جستجو کن.", Icons.Rounded.PauseCircleOutline, "تلاش دوباره", retrySearch)
+                            else -> SearchEmptyPanel("این بار پیداش نکردیم", if (submittedLyricsMode) "بخش دیگری از متن را امتحان کن." else "املای دیگری را جستجو کن.",
                                 Icons.Rounded.SearchOff, "ویرایش عبارت") { fieldFocus.requestFocus(); keyboard?.show() }
                         }
                     }

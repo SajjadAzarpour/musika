@@ -11,24 +11,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // ui/design_tokens.json — charcoal + green music-first identity of موزیکا.
-val Background = Color(0xFF121212)
-val SurfaceColor = Color(0xFF1B1B1B)
-val SurfaceElevated = Color(0xFF282828)
-val SurfaceHighlight = Color(0xFF353535)
+val Background = Color(0xFF101310)
+val SurfaceColor = Color(0xFF191D19)
+val SurfaceElevated = Color(0xFF222822)
+val SurfaceHighlight = Color(0xFF2C332E)
 val Accent = Color(0xFF1ED760)
-val AccentDeep = Color(0xFF163D28)
+val AccentDeep = Color(0xFF173B2A)
 val OnAccent = Color(0xFF081A0E)
 val TextPrimary = Color(0xFFFFFFFF)
 val TextSecondary = Color(0xFFB3B3B3)
 val TextMuted = Color(0xFF8C8C8C)
-val Border = Color(0xFF383838)
+val Border = Color(0xFF343C36)
 val Warning = Color(0xFFF2C47B)
 val Danger = Color(0xFFFF808C)
 
-val CardShape = RoundedCornerShape(12.dp)
+val CardShape = RoundedCornerShape(16.dp)
 val ButtonShape = RoundedCornerShape(50)
-val InputShape = RoundedCornerShape(8.dp)
-val ArtworkShape = RoundedCornerShape(6.dp)
+val InputShape = RoundedCornerShape(14.dp)
+val ArtworkShape = RoundedCornerShape(10.dp)
 
 fun persianNumber(value: Int): String {
     val digits = "۰۱۲۳۴۵۶۷۸۹"

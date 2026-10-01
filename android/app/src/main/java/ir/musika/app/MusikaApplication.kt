@@ -35,6 +35,7 @@ fun hostVariants(host: String): Set<String> {
 }
 
 class AppGraph(app: Application) {
+    val visualizer = ir.musika.app.playback.AudioVisualizerState()
     val db = Room.databaseBuilder(app, MusikaDatabase::class.java, "musika.db")
         .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
         .build()

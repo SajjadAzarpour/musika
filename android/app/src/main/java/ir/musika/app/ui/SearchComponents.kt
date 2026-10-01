@@ -95,13 +95,6 @@ internal fun SearchComposer(query: String, lyricsMode: Boolean, onQuery: (String
                 }
             }
         }
-        Crossfade(lyricsMode, animationSpec = tween(160), label = "search-guidance") { lyrics ->
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Icon(Icons.Rounded.TipsAndUpdates, null, tint = Accent, modifier = Modifier.size(15.dp))
-                Text(if (lyrics) "چند کلمهٔ پشت‌سرهم از متن آهنگ بنویس." else "اسم آهنگ یا خواننده را بنویس و دکمهٔ سبز را بزن.",
-                    color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-        }
     }
 }
 
@@ -117,10 +110,8 @@ internal fun SearchDiscoveryHero(lyricsMode: Boolean) {
             Row(Modifier.background(Brush.linearGradient(listOf(Color(0xFF1D5338), Color(0xFF17352C), SurfaceColor))).padding(20.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(if (lyrics) "از خاطره تا آهنگ" else "پیدا کن. پلی کن.", color = Accent, style = MaterialTheme.typography.labelMedium)
-                    Text(if (lyrics) "اسمش یادت نیست؟\nبا متن پیداش کن" else "آهنگ بعدی‌ات\nاینجاست", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                    Text(if (lyrics) "همان کلماتی را بنویس که از آهنگ در ذهنت مانده." else "از آهنگ‌های آشنا تا حال‌وهوای تازه؛ با یک جستجو شروع کن.",
-                        color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Text(if (lyrics) "با چند کلمه پیداش کن" else "آهنگ بعدی‌ات اینجاست",
+                        style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
                 }
                 Box(Modifier.size(76.dp).rotate(-12f).background(Color.Black.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
                     if (lyrics) Icon(Icons.Rounded.FormatQuote, null, tint = Accent, modifier = Modifier.size(46.dp))
@@ -191,9 +182,8 @@ internal fun SearchDiscoveryTiles(onSearch: (String) -> Unit) {
                                 .background(Color.Black.copy(alpha = 0.2f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
                                 Icon(category.icon, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(34.dp))
                             }
-                            Column(Modifier.padding(16.dp).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Column(Modifier.padding(16.dp).padding(end = 12.dp)) {
                                 Text(category.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(if (category.query == category.title) "جستجوی آهنگ‌ها" else category.query, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -210,13 +200,15 @@ internal fun SearchStatusCard(outcome: SearchOutcome, count: Int, onCancel: () -
         Row(Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (running) CircularProgressIndicator(Modifier.size(24.dp), color = Accent, strokeWidth = 2.dp)
             else Icon(if (outcome == SearchOutcome.FAILED) Icons.Rounded.WifiOff else Icons.Rounded.PauseCircleOutline, null, tint = Warning)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(when (outcome) { SearchOutcome.SEARCHING -> if (count > 0) "${persianNumber(count)} آهنگ پیدا شد" else "داریم آهنگت را پیدا می‌کنیم…";
-                    SearchOutcome.FAILED -> "جستجو کامل نشد"; else -> "جستجو متوقف شد" }, style = MaterialTheme.typography.titleSmall)
-                Text(if (running) if (count > 0) "هنوز داریم می‌گردیم؛ همین حالا هم می‌توانی پخش کنی." else "نتیجه‌ها به‌تدریج اینجا ظاهر می‌شوند."
-                    else "آهنگ‌های پیدا‌شده در دسترس‌اند.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text(when (outcome) {
+                SearchOutcome.SEARCHING -> if (count > 0) "${persianNumber(count)} آهنگ پیدا شد" else "در حال جستجو…"
+                SearchOutcome.FAILED -> "جستجو کامل نشد"
+                else -> "جستجو متوقف شد"
+            }, Modifier.weight(1f).padding(horizontal = 12.dp), style = MaterialTheme.typography.titleSmall)
+            IconButton(onClick = if (running) onCancel else onRetry) {
+                Icon(if (running) Icons.Rounded.Close else Icons.Rounded.Refresh,
+                    if (running) "توقف جستجو" else "تلاش دوباره", tint = TextPrimary)
             }
-            TextButton(onClick = if (running) onCancel else onRetry) { Text(if (running) "توقف" else "دوباره", color = TextPrimary) }
         }
     }
 }
@@ -245,9 +237,9 @@ internal fun SearchTopResult(track: TrackCandidate, favorite: Boolean, current: 
         modifier = Modifier.graphicsLayer { alpha = entrance; scaleX = 0.98f + entrance * 0.02f; scaleY = scaleX }) {
         Column(Modifier.background(Brush.linearGradient(listOf(AccentDeep, Color(0xFF20372B), SurfaceElevated))).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.AutoAwesome, null, tint = Accent, modifier = Modifier.size(16.dp))
-                Text("شروع با این آهنگ", Modifier.padding(start = 6.dp), color = Accent, style = MaterialTheme.typography.labelMedium)
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Icon(Icons.Rounded.AutoAwesome, "نتیجهٔ پیشنهادی", tint = Accent, modifier = Modifier.size(16.dp))
+                Text("پیشنهادی", color = Accent, style = MaterialTheme.typography.labelMedium)
             }
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 TrackCover(track.coverUrl, 80.dp)

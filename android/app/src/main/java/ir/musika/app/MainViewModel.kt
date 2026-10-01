@@ -333,7 +333,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun play(candidate: TrackCandidate) = playAll(listOf(candidate), 0)
 
-    private fun playbackError() { _message.value = "پخش آهنگ کامل نشد؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن" }
+    private fun playbackError() { _message.value = "پخش آهنگ کامل نشد؛ دوباره تلاش کن" }
     private fun searchError() {
         _searchOutcome.value = SearchOutcome.FAILED
         _message.value = "جستجو کامل نشد؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن"

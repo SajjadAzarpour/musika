@@ -25,6 +25,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
@@ -172,7 +173,7 @@ fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
 }
 
 @Composable
-fun EmptyState(text: String) {
+fun EmptyState(text: String, icon: ImageVector = Icons.Rounded.MusicNote) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = CardShape,
@@ -184,7 +185,9 @@ fun EmptyState(text: String) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
-            ArtworkPlaceholder(48.dp)
+            Box(Modifier.size(48.dp).background(AccentDeep, CircleShape), contentAlignment = Alignment.Center) {
+                Icon(icon, null, tint = Accent, modifier = Modifier.size(23.dp))
+            }
             Text(text, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
         }
     }

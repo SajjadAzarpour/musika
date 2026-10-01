@@ -75,9 +75,8 @@ fun DiscoverGrid(onSearch: (String) -> Unit) {
                             .rotate(-18f).background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
                             Icon(category.icon, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(38.dp))
                         }
-                        Column(Modifier.padding(14.dp).padding(end = 18.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Column(Modifier.padding(14.dp).padding(end = 18.dp)) {
                             Text(category.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                            if (category.query != category.title) Text(category.query, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.labelSmall, maxLines = 1)
                         }
                     }
                 }

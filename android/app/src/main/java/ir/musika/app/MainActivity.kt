@@ -86,11 +86,12 @@ fun MusikaRoot(vm: MainViewModel) {
                         snackbarHost = { if (!showPlayer) SnackbarHost(snackbar) },
                         topBar = {
                             Row(Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                if (tab == 3) IconButton(onClick = { tab = settingsReturnTab }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "بازگشت") }
+                                if (tab == 0) Spacer(Modifier.weight(1f))
+                                else if (tab == 3) IconButton(onClick = { tab = settingsReturnTab }) { Icon(Icons.AutoMirrored.Rounded.ArrowBack, "بازگشت") }
                                 else Box(Modifier.size(36.dp).background(Accent, CircleShape), contentAlignment = Alignment.Center) {
-                                    Text("م", color = OnAccent, style = MaterialTheme.typography.titleLarge)
+                                    Icon(Icons.Rounded.MusicNote, "موزیکا", tint = OnAccent, modifier = Modifier.size(21.dp))
                                 }
-                                Text(when (tab) { 0 -> "موزیکا"; 1 -> "جستجو"; 2 -> "کتابخانهٔ تو"; else -> "تنظیمات" },
+                                if (tab != 0) Text(when (tab) { 1 -> "جستجو"; 2 -> "کتابخانهٔ تو"; else -> "تنظیمات" },
                                     modifier = Modifier.weight(1f).padding(start = 12.dp), style = MaterialTheme.typography.titleLarge)
                                 if (tab != 3) IconButton(onClick = { settingsReturnTab = tab; tab = 3 }) { Icon(Icons.Rounded.Settings, "تنظیمات", tint = TextPrimary) }
                             }
@@ -102,11 +103,11 @@ fun MusikaRoot(vm: MainViewModel) {
                                     MiniPlayer(player, favorite, onFavorite = { vm.favorite(current) },
                                         onToggle = vm::togglePlayPause, onOpen = vm::openPlayer, onNext = vm::next)
                                 }
-                                NavigationBar(containerColor = Color(0xFF0C0C0C), tonalElevation = 0.dp) {
+                                NavigationBar(containerColor = Color(0xFF101310), tonalElevation = 0.dp) {
                                     listOf("خانه" to Icons.Rounded.Home, "جستجو" to Icons.Rounded.Search, "کتابخانه" to Icons.Rounded.LibraryMusic).forEachIndexed { i, (label, icon) ->
-                                        NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, null) }, label = { Text(label) },
-                                            colors = NavigationBarItemDefaults.colors(selectedIconColor = TextPrimary, selectedTextColor = TextPrimary,
-                                                indicatorColor = Color.Transparent, unselectedIconColor = TextMuted, unselectedTextColor = TextMuted))
+                                        NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Icon(icon, label) }, label = null,
+                                            colors = NavigationBarItemDefaults.colors(selectedIconColor = Accent, indicatorColor = AccentDeep,
+                                                unselectedIconColor = TextMuted))
                                     }
                                 }
                             }
