@@ -11,12 +11,15 @@ import java.io.File
 
 class AudioFiles(private val context: Context) {
     /** Raw, independently shareable files. Never expose a Media3 cache as a downloaded song. */
-    suspend fun save(audio: ResolvedAudio): File = withContext(Dispatchers.IO) {
+    suspend fun save(audio: ResolvedAudio, onProgress: suspend (Long, Long?) -> Unit = { _, _ -> }): File = withContext(Dispatchers.IO) {
         val directory=File(context.filesDir,"music").apply { mkdirs() }
         val temp=File(directory,audio.track.provisionalId+".part")
         val jobContext=currentCoroutineContext()
         try {
-            fun copy(input: java.io.InputStream) {
+            suspend fun copy(input: java.io.InputStream, expected: Long? = null) {
+                val size = expected?.takeIf { it > 0 }
+                var lastUpdate = android.os.SystemClock.elapsedRealtime()
+                onProgress(0, size)
                 temp.outputStream().use { out ->
                     val buffer=ByteArray(32768);var total=0L
                     while (true) {
@@ -24,12 +27,18 @@ class AudioFiles(private val context: Context) {
                         val n=input.read(buffer);if(n<0) break
                         total+=n;check(total<=300L*1024*1024) { "FILE_TOO_LARGE" }
                         out.write(buffer,0,n)
+                        val now = android.os.SystemClock.elapsedRealtime()
+                        if (now - lastUpdate >= 500) {
+                            onProgress(total, size)
+                            lastUpdate = now
+                        }
                     }
                     out.fd.sync()
+                    onProgress(total, size)
                 }
             }
             when {
-                audio.url=="asset:///demo.wav" -> context.assets.open("demo.wav").use(::copy)
+                audio.url=="asset:///demo.wav" -> context.assets.open("demo.wav").use { copy(it) }
                 audio.url.startsWith("https://") -> {
                     val scope=NetworkScope(audio.allowedHosts,audio.allowedHosts)
                     scope.requireAllowed(audio.url,media=true)
@@ -41,7 +50,7 @@ class AudioFiles(private val context: Context) {
                         check(!type.contains("html") && !type.contains("json")) { "NOT_AUDIO" }
                         val expected=response.body?.contentLength() ?: -1
                         check(expected<=300L*1024*1024) { "FILE_TOO_LARGE" }
-                        response.body?.byteStream()?.use(::copy) ?: error("EMPTY_BODY")
+                        response.body?.byteStream()?.use { copy(it, expected) } ?: error("EMPTY_BODY")
                         if(expected>=0) check(temp.length()==expected) { "TRUNCATED_FILE" }
                     }
                 }

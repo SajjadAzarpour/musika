@@ -24,6 +24,8 @@ data class PlayerUiState(
     val candidate: TrackCandidate? = null,
     val coverUrl: String? = null,
     val isPlaying: Boolean = false,
+    val isBuffering: Boolean = false,
+    val preparingId: String? = null,
     val positionMs: Long = 0,
     val durationMs: Long = 0,
     val shuffle: Boolean = false,
@@ -32,19 +34,73 @@ data class PlayerUiState(
     val queueIndex: Int = -1,
 )
 
+enum class SearchOutcome { IDLE, SEARCHING, COMPLETE, EMPTY, FAILED, STOPPED }
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val graph = (app as MusikaApplication).graph
+    val recentTracks = graph.history.recent
+    val recentSearches = graph.history.searches
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery = _searchQuery.asStateFlow()
+    private val _submittedQuery = MutableStateFlow("")
+    val submittedQuery = _submittedQuery.asStateFlow()
+    private val _submittedLyricsMode = MutableStateFlow(false)
+    val submittedLyricsMode = _submittedLyricsMode.asStateFlow()
+    private val _searchOutcome = MutableStateFlow(SearchOutcome.IDLE)
+    val searchOutcome = _searchOutcome.asStateFlow()
+    private val _lyricsMode = MutableStateFlow(false)
+    val lyricsMode = _lyricsMode.asStateFlow()
+    private val _hasSearched = MutableStateFlow(false)
+    val hasSearched = _hasSearched.asStateFlow()
+    fun setSearchQuery(value: String) {
+        _searchQuery.value = value.take(150)
+        if (value.isBlank()) {
+            ++searchGeneration
+            searchJob?.cancel()
+            _searching.value = false
+            _searchOutcome.value = SearchOutcome.IDLE
+            _hasSearched.value = false
+            _results.value = emptyList()
+            alternateSearchResults = emptyList()
+            _submittedQuery.value = ""
+        }
+    }
+    fun setLyricsMode(value: Boolean) { _lyricsMode.value = value }
+    fun clearSearchHistory() = graph.history.clearSearches()
+    fun removeSearchHistory(entry: RecentSearch) = graph.history.removeSearch(entry)
+    fun cancelSearch() {
+        if (!_searching.value) return
+        ++searchGeneration
+        searchJob?.cancel()
+        _searching.value = false
+        _searchOutcome.value = SearchOutcome.STOPPED
+    }
+    fun clearListeningHistory() = graph.history.clearRecent()
+    fun clearMessage(message: String) { if (_message.value == message) _message.value = "" }
     val tracks = graph.db.music().observeTracks()
-    val libraryTracks = graph.db.music().observeLibraryTracks()
+    val favoriteTracks = graph.db.music().observeFavoriteTracks()
+    val homeTracks = graph.db.music().observeHomeTracks()
     val collections = graph.db.music().observeCollections()
+    val collectionSummaries = graph.db.music().observeCollectionSummaries()
     val freeUsed = graph.db.music().observeFreeUsed()
     val downloads = graph.db.music().observeDownloads()
+    private val _preparingDownloads = MutableStateFlow<Map<String, TrackCandidate>>(emptyMap())
+    val preparingDownloads = _preparingDownloads.asStateFlow()
+
+    private fun preparingDownload(track: TrackCandidate, work: suspend () -> Unit) {
+        if (_preparingDownloads.value.values.any { SearchResultGrouping.sameResult(it, track) }) return
+        _preparingDownloads.update { it + (track.provisionalId to track) }
+        action {
+            try { work() }
+            finally { _preparingDownloads.update { it - track.provisionalId } }
+        }
+    }
 
     private val _results = MutableStateFlow<List<TrackCandidate>>(emptyList())
     val results = _results.asStateFlow()
     private val _scores = MutableStateFlow<Map<String, Double>>(emptyMap())
     val scores = _scores.asStateFlow()
-    private val _message = MutableStateFlow("نام آهنگ یا خواننده را جستجو کن")
+    private val _message = MutableStateFlow("")
     val message = _message.asStateFlow()
     private val _searching = MutableStateFlow(false)
     val searching = _searching.asStateFlow()
@@ -67,6 +123,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsLoading = _lyricsLoading.asStateFlow()
 
     private var searchJob: Job? = null
+    private var playbackJob: Job? = null
+    private var lyricsJob: Job? = null
+    private var positionJob: Job? = null
+    private var searchGeneration = 0
+    private var playbackGeneration = 0
+    private var lyricsGeneration = 0
+    private val shuffleVisited = mutableSetOf<Int>()
+    private var alternateSearchResults = emptyList<TrackCandidate>()
     private var controller: MediaController? = null
     private var endedTrackId: String? = null
     private val controllerFuture = MediaController.Builder(
@@ -80,6 +144,12 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     c.addListener(object : Player.Listener {
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
                             _player.update { it.copy(isPlaying = isPlaying) }
+                            if (isPlaying) _player.value.candidate?.let { graph.history.played(it) }
+                        }
+
+                        override fun onPlayerError(error: PlaybackException) {
+                            _player.update { it.copy(isPlaying = false, isBuffering = false, preparingId = null) }
+                            playbackError()
                         }
 
                         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
@@ -87,6 +157,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         }
 
                         override fun onPlaybackStateChanged(playbackState: Int) {
+                            _player.update { it.copy(isBuffering = playbackState == Player.STATE_BUFFERING) }
                             if (playbackState == Player.STATE_ENDED) {
                                 val endedId = c.currentMediaItem?.mediaId ?: return
                                 if (endedTrackId != endedId) {
@@ -96,13 +167,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                             }
                         }
                     })
+                    restoreConnectedPlayer(c)
                 }
             }
         }, ContextCompat.getMainExecutor(app))
         // Reconcile interrupted jobs once per process; never clear live reservations on rotation.
         viewModelScope.launch { if (graph.reconcileOnce.compareAndSet(false, true)) graph.db.music().markInterrupted() }
-        viewModelScope.launch {
-            while (true) {
+    }
+
+    fun setUiVisible(visible: Boolean) {
+        positionJob?.cancel()
+        positionJob = if (visible) viewModelScope.launch {
+            while (isActive) {
                 controller?.let { c ->
                     _player.update {
                         it.copy(
@@ -111,28 +187,73 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     }
                 }
-                delay(500)
+                delay(if (controller?.isPlaying == true) 500 else 1500)
             }
+        } else null
+    }
+
+    private fun restoreConnectedPlayer(control: MediaController) {
+        val id = control.currentMediaItem?.mediaId ?: return
+        viewModelScope.launch {
+            val candidate = graph.db.music().track(id)?.candidate()
+                ?: graph.history.recent.value.firstOrNull { it.provisionalId == id }
+                ?: return@launch
+            if (_player.value.candidate != null || control.currentMediaItem?.mediaId != id) return@launch
+            _player.value = PlayerUiState(candidate = candidate, coverUrl = candidate.coverUrl,
+                isPlaying = control.isPlaying, isBuffering = control.playbackState == Player.STATE_BUFFERING,
+                positionMs = control.currentPosition.coerceAtLeast(0),
+                durationMs = if (control.duration == C.TIME_UNSET) 0 else control.duration.coerceAtLeast(0),
+                queue = listOf(candidate), queueIndex = 0)
         }
     }
 
     fun search(query: String, explore: Boolean = false) {
         if (query.isBlank()) { _message.value = "نام آهنگ یا خواننده را بنویس"; return }
+        _searchQuery.value = query.trim().take(150)
+        val term = _searchQuery.value
+        _submittedQuery.value = term
+        _submittedLyricsMode.value = false
+        _lyricsMode.value = false
+        _hasSearched.value = true
+        graph.history.searched(_searchQuery.value)
+        val generation = ++searchGeneration
         searchJob?.cancel(); _results.value = emptyList(); _scores.value = emptyMap()
+        alternateSearchResults = emptyList()
         _searching.value = true
+        _searchOutcome.value = SearchOutcome.SEARCHING
         searchJob = viewModelScope.launch {
+            val candidates = linkedMapOf<String, TrackCandidate>()
+            val playableIds = mutableSetOf<String>()
+            val failedSources = mutableSetOf<String>()
             try {
-                graph.search.search(query, firstPlayableOnly = !explore).collect { event -> when (event) {
+                graph.search.search(term, firstPlayableOnly = !explore).collect { event -> when (event) {
                     is SearchEvent.Candidate -> {
-                        _results.update { list -> (list + event.track).distinctBy { it.provisionalId } }
+                        candidates[event.track.provisionalId] = event.track
+                        alternateSearchResults = candidates.values.toList()
+                        _results.value = SearchResultGrouping.collapse(alternateSearchResults, playableIds)
                         _scores.update { it + (event.track.provisionalId to event.score) }
                     }
-                    is SearchEvent.Playable -> graph.requests[event.audio.url] = event.audio
-                    is SearchEvent.Finished -> _message.value = if (event.foundPlayable) "نتیجه آماده است"
-                        else "چیزی پیدا نشد؛ املای نام آهنگ یا خواننده را بررسی کن"
+                    is SearchEvent.Playable -> {
+                        graph.requests[event.audio.url] = event.audio
+                        candidates[event.audio.track.provisionalId] = event.audio.track
+                        playableIds += event.audio.track.provisionalId
+                        alternateSearchResults = candidates.values.toList()
+                        _results.value = SearchResultGrouping.collapse(alternateSearchResults, playableIds)
+                    }
+                    is SearchEvent.SourceFailed -> failedSources.add(event.id)
+                    is SearchEvent.Finished -> {
+                        val liveSources = graph.sources.filter { it.id != "demo" }
+                        _searchOutcome.value = when {
+                            _results.value.isNotEmpty() -> SearchOutcome.COMPLETE
+                            liveSources.isNotEmpty() && liveSources.all { it.id in failedSources } -> SearchOutcome.FAILED
+                            else -> SearchOutcome.EMPTY
+                        }
+                    }
                     else -> Unit
                 } }
-            } finally { _searching.value = false }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { searchError() }
+            finally { if (generation == searchGeneration) _searching.value = false }
         }
     }
 
@@ -142,110 +263,197 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
      */
     fun searchLyrics(phrase: String) {
         if (phrase.isBlank()) { _message.value = "چند کلمه از متن آهنگ را بنویس"; return }
+        _searchQuery.value = phrase.trim().take(150)
+        val term = _searchQuery.value
+        _submittedQuery.value = term
+        _submittedLyricsMode.value = true
+        _lyricsMode.value = true
+        _hasSearched.value = true
+        graph.history.searched(_searchQuery.value, lyrics = true)
+        val generation = ++searchGeneration
         searchJob?.cancel(); _results.value = emptyList(); _scores.value = emptyMap()
+        alternateSearchResults = emptyList()
         _searching.value = true
+        _searchOutcome.value = SearchOutcome.SEARCHING
         searchJob = viewModelScope.launch {
+            try {
             val gate = Semaphore(3)
-            val workers = graph.sources.filter { it.id != "demo" }.map { source ->
+            val candidates = linkedMapOf<String, TrackCandidate>()
+            val liveSources = graph.sources.filter { it.id != "demo" }
+            val failedSources = mutableSetOf<String>()
+            val workers = liveSources.map { source ->
                 launch {
                     gate.withPermit {
-                        val found = try { (source as? HtmlMusicSource)?.searchByLyrics(phrase) }
+                        val found = try { (source as? HtmlMusicSource)?.searchByLyrics(term) }
                             catch (e: CancellationException) { throw e }
-                            catch (e: Exception) { null }
+                            catch (e: Exception) { failedSources.add(source.id); null }
                         if (!found.isNullOrEmpty()) {
-                            _results.update { list ->
-                                (list + found).distinctBy {
-                                    PersianText.normalize(it.title) + "|" + PersianText.normalize(it.artist)
-                                }
-                            }
+                            found.forEach { candidates[it.provisionalId] = it }
+                            alternateSearchResults = candidates.values.toList()
+                            _results.value = SearchResultGrouping.collapse(alternateSearchResults)
                         }
                     }
                 }
             }
             workers.joinAll()
-            _searching.value = false
-            _message.value = if (_results.value.isEmpty()) "هیچ آهنگی با این متن پیدا نشد؛ متن را دقیق‌تر و کامل‌تر بنویس"
-                else "نتیجه آماده است"
+            _searchOutcome.value = when {
+                _results.value.isNotEmpty() -> SearchOutcome.COMPLETE
+                liveSources.isNotEmpty() && liveSources.all { it.id in failedSources } -> SearchOutcome.FAILED
+                else -> SearchOutcome.EMPTY
+            }
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) { searchError() }
+            finally { if (generation == searchGeneration) _searching.value = false }
         }
     }
 
     private suspend fun audio(candidate: TrackCandidate): ResolvedAudio {
         val saved = graph.db.music().track(candidate.provisionalId)
+            ?: tracks.first().firstOrNull { it.localPath != null && SearchResultGrouping.sameResult(it.candidate(), candidate) }
         if (saved?.localPath != null && File(saved.localPath).isFile)
-            return ResolvedAudio(candidate, Uri.fromFile(File(saved.localPath)).toString(), validated = true)
+            return ResolvedAudio(candidate.copy(coverUrl = candidate.coverUrl ?: saved.coverUrl), Uri.fromFile(File(saved.localPath)).toString(), validated = true)
         // Prefer an already resolved+validated link of this exact result…
         graph.requests.values.firstOrNull {
-            it.track.provisionalId == candidate.provisionalId && it.validated
+            it.track.provisionalId == candidate.provisionalId && it.validated && !it.url.startsWith("file:")
         }?.let { return it }
-        // …then the same recording validated from another source (safe source
-        // switch: identical normalized title), else resolve it fresh.
+        // …then a validated alternative with matching singer, title and version.
         graph.requests.values.firstOrNull {
-            it.validated && PersianText.normalize(it.track.title) == PersianText.normalize(candidate.title)
+            it.validated && !it.url.startsWith("file:") && SearchResultGrouping.sameResult(it.track, candidate)
         }?.let { return it }
-        return graph.resolveValidated(candidate) ?: error("NO_PLAYABLE_AUDIO")
+        val options = listOf(candidate) + alternateSearchResults.filter {
+            it.provisionalId != candidate.provisionalId && SearchResultGrouping.sameResult(it, candidate)
+        }.take(3)
+        for (option in options) {
+            try { graph.resolveValidated(option)?.let { return it } }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { /* Try the next retained alternative. */ }
+        }
+        error("NO_PLAYABLE_AUDIO")
     }
 
     fun play(candidate: TrackCandidate) = playAll(listOf(candidate), 0)
 
+    private fun playbackError() { _message.value = "پخش آهنگ کامل نشد؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن" }
+    private fun searchError() {
+        _searchOutcome.value = SearchOutcome.FAILED
+        _message.value = "جستجو کامل نشد؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن"
+    }
+
+    private fun playbackAction(block: suspend () -> Unit) {
+        val generation = ++playbackGeneration
+        playbackJob?.cancel()
+        playbackJob = viewModelScope.launch {
+            try { block() }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _message.value = if (e.message == "PLAYER_CONNECTING") "پخش‌کننده در حال اتصال است؛ دوباره تلاش کن" else "این آهنگ آمادهٔ پخش نشد؛ دوباره تلاش کن"
+            } finally { if (generation == playbackGeneration) _player.update { it.copy(preparingId = null) } }
+        }
+    }
+
+    fun enqueue(candidate: TrackCandidate, playNext: Boolean = false) {
+        val state = _player.value
+        if (state.preparingId != null) { _message.value = "پس از آماده‌شدن آهنگ، صف را ویرایش کن"; return }
+        if (state.candidate == null || state.queue.isEmpty()) { play(candidate); return }
+        if (state.queue.size >= 200) { _message.value = "صف پخش پر است؛ چند آهنگ را از صف بردار"; return }
+        val queue = state.queue.toMutableList()
+        if (playNext) queue.add((state.queueIndex + 1).coerceIn(0, queue.size), candidate) else queue.add(candidate)
+        _player.update { it.copy(queue = queue, shuffle = if (playNext) false else it.shuffle) }
+        _message.value = if (playNext) "بعد از آهنگ فعلی پخش می‌شود" else "به صف پخش اضافه شد"
+    }
+
+    fun playQueueIndex(index: Int) {
+        val queue = _player.value.queue
+        if (index in queue.indices) playAll(queue, index, _player.value.shuffle)
+    }
+
+    fun removeQueueIndex(index: Int) {
+        val state = _player.value
+        if (index !in state.queue.indices || index == state.queueIndex || state.preparingId != null) return
+        val visited = shuffleVisited.filter { it != index }.map { if (it > index) it - 1 else it }
+        shuffleVisited.clear(); shuffleVisited.addAll(visited)
+        _player.update { it.copy(queue = it.queue.filterIndexed { i, _ -> i != index },
+            queueIndex = if (index < it.queueIndex) it.queueIndex - 1 else it.queueIndex) }
+    }
+
     /** Plays every track in an album in order, or in one pre-shuffled order. */
-    fun playAlbum(albumId: String, shuffle: Boolean) = action {
+    fun playAlbum(albumId: String, shuffle: Boolean) = playbackAction {
         val albumQueue = graph.library.collectionTracksOnce(albumId).map { it.candidate() }
         if (albumQueue.isEmpty()) {
-            _message.value = "این آلبوم هنوز آهنگی ندارد"
-            return@action
+            _message.value = "این پلی‌لیست هنوز آهنگی ندارد"
+            return@playbackAction
         }
-        val queue = if (shuffle) albumQueue.shuffled() else albumQueue
-        _player.update { it.copy(shuffle = false, repeatAll = false) }
-        playAllInternal(queue, 0)
+        val index = if (shuffle) albumQueue.indices.random() else 0
+        shuffleVisited.clear(); shuffleVisited.add(index)
+        _player.update { it.copy(shuffle = shuffle) }
+        playAllInternal(albumQueue, index)
     }
 
     /** Starts playback; the mini-player appears and the full player opens on demand. */
-    fun playAll(queue: List<TrackCandidate>, index: Int) = action {
+    fun playAll(queue: List<TrackCandidate>, index: Int, shuffle: Boolean = false) = playbackAction {
         require(queue.isNotEmpty()); require(index in queue.indices)
+        shuffleVisited.clear(); shuffleVisited.add(index)
+        _player.update { it.copy(shuffle = shuffle) }
         playAllInternal(queue, index)
     }
 
     private fun item(candidate: TrackCandidate, resolved: ResolvedAudio) =
         MediaItem.Builder().setMediaId(candidate.provisionalId).setUri(resolved.url)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(candidate.title).setArtist(candidate.artist).build())
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(PersianText.cleanDisplayTitle(candidate.title))
+                .setArtist(candidate.artist).setArtworkUri(candidate.coverUrl?.let(Uri::parse)).build())
             .build()
 
-    fun togglePlayPause() { controller?.let { if (it.isPlaying) it.pause() else it.play() } }
-    fun seekTo(ms: Long) { controller?.seekTo(ms) }
+    fun togglePlayPause() { controller?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_ENDED) it.seekTo(0); it.play() } } }
+    fun seekTo(ms: Long) { controller?.seekTo(ms); _player.update { it.copy(positionMs = ms.coerceAtLeast(0)) } }
     fun closePlayer() { _showPlayer.value = false }
     fun openPlayer() { _showPlayer.value = true }
 
-    fun next() = action {
-        val state = _player.value; if (state.queue.isEmpty()) return@action
+    fun next() = playbackAction {
+        val state = _player.value; if (state.queue.isEmpty()) return@playbackAction
         val nextIndex = when {
-            state.shuffle -> (state.queue.indices - state.queueIndex).randomOrNull() ?: state.queueIndex
+            state.shuffle -> {
+                shuffleVisited.add(state.queueIndex)
+                var remaining = state.queue.indices.filterNot { it in shuffleVisited }
+                if (remaining.isEmpty()) {
+                    if (!state.repeatAll) { controller?.pause(); return@playbackAction }
+                    shuffleVisited.clear()
+                    remaining = state.queue.indices.filter { it != state.queueIndex }.ifEmpty { listOf(state.queueIndex) }
+                }
+                remaining.random()
+            }
             state.queueIndex + 1 < state.queue.size -> state.queueIndex + 1
             state.repeatAll -> 0
-            else -> { controller?.pause(); return@action }
+            else -> { controller?.pause(); return@playbackAction }
         }
         playAllInternal(state.queue, nextIndex)
+        shuffleVisited.add(nextIndex)
     }
 
-    fun previous() = action {
-        val state = _player.value; if (state.queue.isEmpty()) return@action
-        if ((controller?.currentPosition ?: 0) > 3000) { controller?.seekTo(0); return@action }
+    fun previous() = playbackAction {
+        val state = _player.value; if (state.queue.isEmpty()) return@playbackAction
+        if ((controller?.currentPosition ?: 0) > 3000) { controller?.seekTo(0); return@playbackAction }
         val prevIndex = if (state.queueIndex - 1 >= 0) state.queueIndex - 1
             else if (state.repeatAll) state.queue.size - 1 else state.queueIndex
         playAllInternal(state.queue, prevIndex)
     }
 
     private suspend fun playAllInternal(queue: List<TrackCandidate>, index: Int) {
+        _player.update { it.copy(preparingId = queue[index].provisionalId) }
         val resolved = audio(queue[index]); graph.requests[resolved.url] = resolved
         val control = controller ?: error("PLAYER_CONNECTING")
         endedTrackId = null
-        control.setMediaItem(item(queue[index], resolved)); control.prepare(); control.play()
-        val playbackTrack = if (resolved.track.coverUrl != null) resolved.track else queue[index]
-        _player.update {
-            it.copy(candidate = playbackTrack, coverUrl = resolved.track.coverUrl, isPlaying = true,
-                queue = queue, queueIndex = index, positionMs = 0)
-        }
+        val playbackTrack = queue[index].copy(coverUrl = resolved.track.coverUrl ?: queue[index].coverUrl)
+        val playbackQueue = queue.toMutableList().also { it[index] = playbackTrack }
+        ++lyricsGeneration
+        lyricsJob?.cancel()
+        _lyricsLoading.value = false
         _lyrics.value = null
-        graph.library.save(queue[index])
+        _player.update {
+            it.copy(candidate = playbackTrack, coverUrl = playbackTrack.coverUrl, isPlaying = false, isBuffering = true, preparingId = null,
+                queue = playbackQueue, queueIndex = index, positionMs = 0, durationMs = 0)
+        }
+        control.setMediaItem(item(playbackTrack, resolved)); control.prepare(); control.play()
+        graph.db.music().updateCover(queue[index].provisionalId, playbackTrack.coverUrl)
     }
 
     /** On-demand lyrics from the result's own source page, if it carries one. */
@@ -253,52 +461,70 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val candidate = _player.value.candidate ?: return
         if (_lyricsLoading.value || _lyrics.value != null) return
         if (!candidate.pageUrl.startsWith("https://")) { _message.value = "برای این آهنگ متن در دسترس نیست"; return }
+        val generation = ++lyricsGeneration
         _lyricsLoading.value = true
-        viewModelScope.launch {
+        lyricsJob = viewModelScope.launch {
             try {
                 val source = graph.sources.firstOrNull { it.id == candidate.sourceId } as? HtmlMusicSource
-                _lyrics.value = source?.lyrics(candidate)
-                if (_lyrics.value == null) _message.value = "متن آهنگ در صفحهٔ منبع پیدا نشد"
+                val text = source?.lyrics(candidate)
+                if (_player.value.candidate?.provisionalId != candidate.provisionalId) return@launch
+                _lyrics.value = text
+                if (_lyrics.value == null) _message.value = "متن این آهنگ در دسترس نیست"
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) { _message.value = "دریافت متن آهنگ کامل نشد" }
-            finally { _lyricsLoading.value = false }
+            finally { if (generation == lyricsGeneration) _lyricsLoading.value = false }
         }
     }
 
-    fun toggleShuffle() = action { _player.update { it.copy(shuffle = !it.shuffle) } }
+    fun toggleShuffle() {
+        shuffleVisited.clear(); shuffleVisited.add(_player.value.queueIndex)
+        _player.update { it.copy(shuffle = !it.shuffle) }
+    }
     fun toggleRepeat() = action { _player.update { it.copy(repeatAll = !it.repeatAll) } }
 
     fun favorite(candidate: TrackCandidate) = action {
-        graph.library.favorite(candidate); _message.value = "علاقه‌مندی به‌روز شد"
+        val existing = tracks.first().firstOrNull { it.id == candidate.provisionalId || SearchResultGrouping.sameResult(it.candidate(), candidate) }
+        val target = existing?.candidate() ?: candidate
+        val cover = candidate.coverUrl ?: graph.requests.values.firstOrNull {
+            SearchResultGrouping.sameResult(it.track, candidate)
+        }?.track?.coverUrl
+        graph.library.favorite(target.copy(coverUrl = cover ?: target.coverUrl)); _message.value = "علاقه‌مندی به‌روز شد"
     }
 
-    fun removeFromLibrary(trackId: String) = action {
-        graph.library.removeFromLibrary(trackId)
-        _message.value = "آهنگ از فهرست آهنگ‌ها برداشته شد"
+    fun removeFavorite(trackId: String) = action {
+        graph.library.removeFavorite(trackId)
+        _message.value = "آهنگ از علاقه‌مندی برداشته شد"
     }
 
     fun newAlbum(title: String) = action {
-        graph.library.newAlbum(title); _message.value = "آلبوم «$title» ساخته شد"
+        graph.library.newAlbum(title); _message.value = "پلی‌لیست «$title» ساخته شد"
+    }
+
+    fun newAlbumWithTrack(title: String, candidate: TrackCandidate) = action {
+        val id = graph.library.newAlbum(title)
+        graph.library.addToAlbum(id, candidate)
+        _message.value = "پلی‌لیست ساخته شد و آهنگ به آن اضافه شد"
     }
 
     fun addToAlbum(albumId: String, candidate: TrackCandidate) = action {
-        graph.library.addToAlbum(albumId, candidate); _message.value = "به آلبوم اضافه شد"
+        graph.library.addToAlbum(albumId, candidate); _message.value = "به پلی‌لیست اضافه شد"
     }
 
     fun removeFromAlbum(albumId: String, trackId: String) = action {
-        graph.library.removeFromAlbum(albumId, trackId); _message.value = "از آلبوم حذف شد"
+        graph.library.removeFromAlbum(albumId, trackId); _message.value = "از پلی‌لیست برداشته شد"
     }
 
     fun deleteAlbum(albumId: String) = action {
-        graph.library.deleteAlbum(albumId); _message.value = "آلبوم حذف شد"
+        graph.library.deleteAlbum(albumId); _message.value = "پلی‌لیست حذف شد"
     }
 
-    fun download(candidate: TrackCandidate) = action {
+    fun download(candidate: TrackCandidate) = preparingDownload(candidate) {
+        if (graph.db.music().active(candidate.provisionalId) != null) return@preparingDownload
         // Resolve first: an unresolvable track must not consume a quota slot.
         val resolved = graph.requests.values.firstOrNull {
-            it.track.provisionalId == candidate.provisionalId && it.validated
+            it.track.provisionalId == candidate.provisionalId && it.validated && it.url.startsWith("https://")
         } ?: graph.requests.values.firstOrNull {
-            it.validated && PersianText.normalize(it.track.title) == PersianText.normalize(candidate.title)
+            it.validated && it.url.startsWith("https://") && SearchResultGrouping.sameResult(it.track, candidate)
         } ?: graph.resolveValidated(candidate) ?: error("NO_PLAYABLE_AUDIO")
         val entitlement = try {
             graph.billing.restore()
@@ -313,22 +539,37 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _premiumActive.value = entitlement.active(System.currentTimeMillis())
         val job = graph.downloads.reserve(candidate, entitlement.active(System.currentTimeMillis()))
         graph.downloadRequests[job.id] = resolved
-        ContextCompat.startForegroundService(
-            getApplication(),
-            Intent(getApplication(), FileDownloadService::class.java).putExtra("downloadId", job.id)
-        )
+        try {
+            ContextCompat.startForegroundService(
+                getApplication(),
+                Intent(getApplication(), FileDownloadService::class.java).putExtra("downloadId", job.id)
+            )
+        } catch (e: Exception) {
+            graph.downloadRequests.remove(job.id)
+            graph.downloads.failed(job.id, "START_FAILED")
+            throw e
+        }
         _message.value = "دانلود در صف قرار گرفت"
     }
 
     fun retryDownload(job: DownloadEntity) = action {
         val track = graph.db.music().track(job.trackId) ?: error("TRACK_MISSING")
-        graph.downloads.requeue(job.id)
-        val resolved = graph.resolveValidated(track.candidate()) ?: error("NO_PLAYABLE_AUDIO")
-        graph.downloadRequests[job.id] = resolved
-        ContextCompat.startForegroundService(
-            getApplication(),
-            Intent(getApplication(), FileDownloadService::class.java).putExtra("downloadId", job.id)
-        )
+        preparingDownload(track.candidate()) {
+            if (graph.db.music().active(job.trackId) != null) return@preparingDownload
+            val resolved = graph.resolveValidated(track.candidate()) ?: error("NO_PLAYABLE_AUDIO")
+            graph.downloads.requeue(job.id)
+            graph.downloadRequests[job.id] = resolved
+            try {
+                ContextCompat.startForegroundService(
+                    getApplication(),
+                    Intent(getApplication(), FileDownloadService::class.java).putExtra("downloadId", job.id)
+                )
+            } catch (e: Exception) {
+                graph.downloadRequests.remove(job.id)
+                graph.downloads.failed(job.id, "START_FAILED")
+                throw e
+            }
+        }
     }
 
     fun share(track: TrackEntity) = action {

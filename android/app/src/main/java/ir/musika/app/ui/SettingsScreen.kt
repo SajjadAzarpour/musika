@@ -10,8 +10,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -19,6 +18,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
+import ir.musika.app.BuildConfig
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
@@ -26,13 +26,16 @@ fun SettingsScreen(vm: MainViewModel) {
     val premiumActive by vm.premiumActive.collectAsStateWithLifecycle()
     val billingBusy by vm.billingBusy.collectAsStateWithLifecycle()
     val billingMessage by vm.billingMessage.collectAsStateWithLifecycle()
+    val recent by vm.recentTracks.collectAsStateWithLifecycle()
+    val searches by vm.recentSearches.collectAsStateWithLifecycle()
+    var clearing by remember { mutableStateOf<String?>(null) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        item { SectionHeader("تنظیمات") }
+        item { SectionHeader("اشتراک و دانلود") }
         item {
             Card(
                 shape = CardShape,
@@ -101,5 +104,24 @@ fun SettingsScreen(vm: MainViewModel) {
                 }
             }
         }
+        item {
+            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
+                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text("سابقهٔ تو", style = MaterialTheme.typography.titleLarge)
+                    Text("سابقهٔ شنیدن و جستجو فقط روی همین گوشی ذخیره می‌شود.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { clearing = "listening" }, enabled = recent.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                        Text("پاک‌کردن سابقهٔ شنیدن · ${persianNumber(recent.size)} آهنگ")
+                    }
+                    TextButton(onClick = { clearing = "search" }, enabled = searches.isNotEmpty(), modifier = Modifier.fillMaxWidth()) {
+                        Text("پاک‌کردن جستجوهای اخیر · ${persianNumber(searches.size)} جستجو")
+                    }
+                }
+            }
+        }
+        item { Text("Musika · ${BuildConfig.VERSION_NAME}", color = TextMuted, style = MaterialTheme.typography.labelSmall) }
     }
+    if (clearing != null) AlertDialog(onDismissRequest = { clearing = null },
+        title = { Text("پاک‌کردن سابقه؟") }, text = { Text("فقط سابقهٔ انتخاب‌شده پاک می‌شود. علاقه‌مندی، پلی‌لیست‌ها و دانلودها باقی می‌مانند.") },
+        confirmButton = { TextButton(onClick = { if (clearing == "listening") vm.clearListeningHistory() else vm.clearSearchHistory(); clearing = null }) { Text("پاک‌کردن", color = Danger) } },
+        dismissButton = { TextButton(onClick = { clearing = null }) { Text("انصراف") } })
 }

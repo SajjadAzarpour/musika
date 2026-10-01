@@ -68,12 +68,13 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
                 if (!PersianText.normalize(page.text()).contains(wanted)) continue
                 val pageDoc = Jsoup.parse(page.text(), page.finalUrl)
                 val rawTitle = pageDoc.selectFirst("h1")?.text().takeUnless { it.isNullOrBlank() } ?: pageDoc.title()
-                // «دانلود آهنگ X به نام Y»: the artist is what precedes «به نام»,
-                // read from the RAW title before the boilerplate prefix is stripped.
-                val artist = Regex("آهنگ\\s+(.+?)\\s+به نام\\s").find(rawTitle)?.groupValues?.get(1)?.trim().orEmpty()
+                // Split only an explicit «X به نام Y» after removing publishing text.
+                val cleanedTitle = PersianText.cleanDisplayTitle(rawTitle)
+                val namedSong = Regex("^(.+?)\\s+به\\s+نام\\s+(.+)$").matchEntire(cleanedTitle)
+                val artist = namedSong?.groupValues?.get(1)?.trim().orEmpty()
                 // «… به نام Y + متن آهنگ» → the song name is Y itself.
-                val songName = Regex("به نام\\s+(.+?)(\\s*\\+|$)").find(rawTitle)?.groupValues?.get(1)?.trim().orEmpty()
-                val title = songName.ifBlank { PersianText.cleanDisplayTitle(rawTitle) }
+                val songName = namedSong?.groupValues?.get(2)?.trim().orEmpty()
+                val title = songName.ifBlank { cleanedTitle }
                 if (title.isBlank()) continue
                 val probe = TrackCandidate(id, post, title, artist)
                 val audio = extractAudio(pageDoc, probe, spec.audioSelector, http.scope.allHosts)

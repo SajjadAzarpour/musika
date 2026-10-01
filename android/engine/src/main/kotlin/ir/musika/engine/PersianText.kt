@@ -23,9 +23,7 @@ object PersianText {
             .replace(whitespace, " ").trim()
     }
     // Never strip LIVE, REMIX, COVER or DEMO: those are distinct recordings.
-    fun cleanDisplayTitle(value: String): String = value
-        .replace(Regex("^(دانلود\\s+)?(آهنگ|اهنگ|موزیک)\\s+(جدید\\s+)?"), "")
-        .replace(Regex("\\s+با کیفیت.*$"), "").trim()
+    fun cleanDisplayTitle(value: String): String = MusicTitleCleaner.clean(value)
     fun tokens(value: String): Set<String> = normalize(value).split(' ').filter(String::isNotBlank).toSet()
     fun variants(value: String): Set<Variant> {
         val n = normalize(value)

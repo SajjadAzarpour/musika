@@ -10,25 +10,25 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-// ui/design_tokens.json — dark navy + teal identity of موزیکا.
-val Background = Color(0xFF08111F)
-val SurfaceColor = Color(0xFF111E2F)
-val SurfaceElevated = Color(0xFF192A40)
-val SurfaceHighlight = Color(0xFF20354D)
-val Accent = Color(0xFF4BE2C1)
-val AccentDeep = Color(0xFF123B39)
-val OnAccent = Color(0xFF062720)
-val TextPrimary = Color(0xFFF1F6FA)
-val TextSecondary = Color(0xFFA8B7C9)
-val TextMuted = Color(0xFF7F91A8)
-val Border = Color(0xFF293D53)
+// ui/design_tokens.json — charcoal + green music-first identity of موزیکا.
+val Background = Color(0xFF121212)
+val SurfaceColor = Color(0xFF1B1B1B)
+val SurfaceElevated = Color(0xFF282828)
+val SurfaceHighlight = Color(0xFF353535)
+val Accent = Color(0xFF1ED760)
+val AccentDeep = Color(0xFF163D28)
+val OnAccent = Color(0xFF081A0E)
+val TextPrimary = Color(0xFFFFFFFF)
+val TextSecondary = Color(0xFFB3B3B3)
+val TextMuted = Color(0xFF8C8C8C)
+val Border = Color(0xFF383838)
 val Warning = Color(0xFFF2C47B)
 val Danger = Color(0xFFFF808C)
 
-val CardShape = RoundedCornerShape(24.dp)
-val ButtonShape = RoundedCornerShape(18.dp)
-val InputShape = RoundedCornerShape(18.dp)
-val ArtworkShape = RoundedCornerShape(16.dp)
+val CardShape = RoundedCornerShape(12.dp)
+val ButtonShape = RoundedCornerShape(50)
+val InputShape = RoundedCornerShape(8.dp)
+val ArtworkShape = RoundedCornerShape(6.dp)
 
 fun persianNumber(value: Int): String {
     val digits = "۰۱۲۳۴۵۶۷۸۹"

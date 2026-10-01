@@ -31,7 +31,9 @@ class FileDownloadService : Service() {
                 gate.withPermit {
                     graph.db.music().updateDownload(id,"RUNNING")
                     val audio=graph.downloadRequests[id] ?: error("RESOLVE_AGAIN_REQUIRED")
-                    val file=AudioFiles(this@FileDownloadService).save(audio)
+                    val file=AudioFiles(this@FileDownloadService).save(audio) { bytes, total ->
+                        graph.db.music().updateProgress(id, bytes, total)
+                    }
                     withContext(NonCancellable) { graph.downloads.completed(id,file.path) }
                 }
             } catch(e: CancellationException) {

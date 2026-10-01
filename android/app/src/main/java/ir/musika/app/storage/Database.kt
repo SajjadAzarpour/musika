@@ -10,12 +10,13 @@ import ir.musika.engine.*
 data class TrackEntity(@PrimaryKey val id: String, val sourceId: String, val pageUrl: String,
     val title: String, val artist: String, val variant: String = "UNKNOWN", val favorite: Boolean = false,
     val localPath: String? = null, val addedAt: Long = System.currentTimeMillis(),
-    @ColumnInfo(defaultValue = "1") val inLibrary: Boolean = true) {
-    fun candidate() = TrackCandidate(sourceId, pageUrl, title, artist, Variant.valueOf(variant))
-    companion object { fun from(c: TrackCandidate) = TrackEntity(c.provisionalId, c.sourceId, c.pageUrl, c.title, c.artist, c.variant.name) }
+    @ColumnInfo(defaultValue = "1") val inLibrary: Boolean = true, val coverUrl: String? = null) {
+    fun candidate() = TrackCandidate(sourceId, pageUrl, title, artist, Variant.valueOf(variant), coverUrl = coverUrl)
+    companion object { fun from(c: TrackCandidate) = TrackEntity(c.provisionalId, c.sourceId, c.pageUrl, c.title, c.artist, c.variant.name, coverUrl = c.coverUrl) }
 }
 @Entity(tableName = "collections")
 data class CollectionEntity(@PrimaryKey val id: String, val title: String, val kind: String = "PERSONAL_ALBUM")
+data class CollectionSummary(val id: String, val title: String, val trackCount: Int, val coverUrl: String?)
 @Entity(tableName = "collection_tracks", primaryKeys = ["collectionId", "trackId"],
     foreignKeys = [ForeignKey(entity=CollectionEntity::class,parentColumns=["id"],childColumns=["collectionId"],onDelete=ForeignKey.CASCADE),
         ForeignKey(entity=TrackEntity::class,parentColumns=["id"],childColumns=["trackId"],onDelete=ForeignKey.CASCADE)], indices=[Index("trackId")])
@@ -24,19 +25,24 @@ data class CollectionTrack(val collectionId: String, val trackId: String, val po
 data class Acquisition(@PrimaryKey val trackId: String, val countedFree: Boolean, val acquiredAt: Long)
 @Entity(tableName="downloads", indices=[Index("trackId")])
 data class DownloadEntity(@PrimaryKey val id: String, val trackId: String, val state: String,
-    val reserveFreeSlot: Boolean, val path: String? = null, val error: String? = null, val createdAt: Long = System.currentTimeMillis())
+    val reserveFreeSlot: Boolean, val path: String? = null, val error: String? = null, val createdAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "0") val downloadedBytes: Long = 0, val totalBytes: Long? = null)
 
 @Dao
 interface MusicDao {
     @Query("SELECT * FROM tracks ORDER BY addedAt DESC") fun observeTracks(): Flow<List<TrackEntity>>
-    @Query("SELECT * FROM tracks WHERE inLibrary=1 ORDER BY addedAt DESC") fun observeLibraryTracks(): Flow<List<TrackEntity>>
+    @Query("SELECT * FROM tracks WHERE favorite=1 ORDER BY addedAt DESC") fun observeFavoriteTracks(): Flow<List<TrackEntity>>
+    @Query("SELECT * FROM tracks WHERE favorite=1 OR localPath IS NOT NULL ORDER BY addedAt DESC") fun observeHomeTracks(): Flow<List<TrackEntity>>
     @Query("SELECT * FROM collections ORDER BY title") fun observeCollections(): Flow<List<CollectionEntity>>
+    @Query("SELECT c.id,c.title,COUNT(ct.trackId) AS trackCount,(SELECT t.coverUrl FROM tracks t JOIN collection_tracks x ON t.id=x.trackId WHERE x.collectionId=c.id AND t.coverUrl IS NOT NULL ORDER BY x.position LIMIT 1) AS coverUrl FROM collections c LEFT JOIN collection_tracks ct ON c.id=ct.collectionId GROUP BY c.id ORDER BY c.title")
+    fun observeCollectionSummaries(): Flow<List<CollectionSummary>>
     @Query("SELECT * FROM downloads ORDER BY createdAt DESC") fun observeDownloads(): Flow<List<DownloadEntity>>
     @Query("SELECT * FROM tracks WHERE id=:id") suspend fun track(id: String): TrackEntity?
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun insertTrack(track: TrackEntity)
+    @Query("UPDATE tracks SET coverUrl=:cover WHERE id=:id AND :cover IS NOT NULL") suspend fun updateCover(id: String, cover: String?)
     @Query("UPDATE tracks SET favorite=NOT favorite WHERE id=:id") suspend fun toggleFavorite(id: String)
     @Query("UPDATE tracks SET localPath=:path WHERE id=:id") suspend fun setLocalPath(id: String,path: String)
-    @Query("UPDATE tracks SET inLibrary=0 WHERE id=:id") suspend fun removeFromLibrary(id: String)
+    @Query("UPDATE tracks SET favorite=0 WHERE id=:id") suspend fun removeFavorite(id: String)
     @Insert suspend fun addCollection(collection: CollectionEntity)
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addToCollection(row: CollectionTrack)
     @Query("SELECT COALESCE(MAX(position),-1)+1 FROM collection_tracks WHERE collectionId=:collectionId") suspend fun nextPosition(collectionId: String): Int
@@ -53,9 +59,13 @@ interface MusicDao {
     @Insert suspend fun insertDownload(download: DownloadEntity)
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun acquire(acquisition: Acquisition)
     @Query("UPDATE downloads SET state=:state,error=:error,path=:path WHERE id=:id") suspend fun updateDownload(id: String,state: String,error: String?=null,path: String?=null)
+    @Query("UPDATE downloads SET downloadedBytes=:bytes,totalBytes=:total WHERE id=:id AND state='RUNNING'")
+    suspend fun updateProgress(id: String, bytes: Long, total: Long?)
+    @Query("UPDATE downloads SET downloadedBytes=0,totalBytes=NULL WHERE id=:id")
+    suspend fun resetProgress(id: String)
     @Query("UPDATE downloads SET state='INTERRUPTED',error='Process was stopped; tap retry' WHERE state IN ('QUEUED','RUNNING')") suspend fun markInterrupted()
 }
-@Database(entities=[TrackEntity::class,CollectionEntity::class,CollectionTrack::class,Acquisition::class,DownloadEntity::class],version=2,exportSchema=true)
+@Database(entities=[TrackEntity::class,CollectionEntity::class,CollectionTrack::class,Acquisition::class,DownloadEntity::class],version=4,exportSchema=true)
 abstract class MusikaDatabase : RoomDatabase() { abstract fun music(): MusicDao }
 
 val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -64,12 +74,25 @@ val MIGRATION_1_2 = object : Migration(1, 2) {
     }
 }
 
+val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE downloads ADD COLUMN downloadedBytes INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE downloads ADD COLUMN totalBytes INTEGER")
+    }
+}
+
+val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE tracks ADD COLUMN coverUrl TEXT")
+    }
+}
+
 class LibraryRepository(private val db: MusikaDatabase) {
     val dao = db.music()
     suspend fun save(candidate: TrackCandidate): TrackEntity {
-        val value=TrackEntity.from(candidate); dao.insertTrack(value); return dao.track(value.id)!!
+        val value=TrackEntity.from(candidate); dao.insertTrack(value); dao.updateCover(value.id, candidate.coverUrl); return dao.track(value.id)!!
     }
-    suspend fun removeFromLibrary(trackId: String) = dao.removeFromLibrary(trackId)
+    suspend fun removeFavorite(trackId: String) = dao.removeFavorite(trackId)
     suspend fun favorite(candidate: TrackCandidate) = db.withTransaction { val track=save(candidate); dao.toggleFavorite(track.id) }
     suspend fun newAlbum(title: String): String {
         require(title.trim().length in 1..80)
@@ -106,6 +129,7 @@ class DownloadRepository(private val db: MusikaDatabase) {
     suspend fun requeue(id: String) {
         val job=dao.download(id) ?: error("Missing download")
         check(job.state in setOf("FAILED","INTERRUPTED","CANCELLED")) { "JOB_NOT_RETRYABLE" }
+        dao.resetProgress(id)
         dao.updateDownload(id,"QUEUED",error=null)
     }
 }

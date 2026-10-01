@@ -19,6 +19,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -71,15 +73,19 @@ fun ArtworkPlaceholder(size: Dp = 48.dp) {
 @Composable
 fun TrackCover(coverUrl: String?, size: Dp) {
     if (coverUrl.isNullOrBlank()) { ArtworkPlaceholder(size); return }
+    var loaded by remember(coverUrl) { mutableStateOf(false) }
     val context = LocalContext.current
     val imageRequest = remember(coverUrl, context) {
         ImageRequest.Builder(context).data(coverUrl).crossfade(180).build()
     }
-    AsyncImage(
-        model = imageRequest, contentDescription = null,
-        modifier = Modifier.size(size).clip(ArtworkShape),
-        contentScale = ContentScale.Crop,
-    )
+    Box(Modifier.size(size).clip(ArtworkShape)) {
+        if (!loaded) ArtworkPlaceholder(size)
+        AsyncImage(
+            model = imageRequest, contentDescription = null,
+            modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop,
+            onSuccess = { loaded = true }, onError = { loaded = false },
+        )
+    }
 }
 
 @Composable
@@ -102,7 +108,7 @@ fun PlaybackIcon(
 @Composable
 fun FavoriteIconButton(favorite: Boolean, onClick: () -> Unit, contentDescription: String? = null) {
     val tint by animateColorAsState(
-        targetValue = if (favorite) Danger else TextMuted,
+        targetValue = if (favorite) Accent else TextMuted,
         animationSpec = tween(180),
         label = "favorite-tint",
     )
@@ -139,7 +145,7 @@ fun TrackRow(
                 TrackCover(coverUrl, 56.dp)
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
-                    Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(displayTitle(title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(artist.ifBlank { "هنرمند نامشخص" }, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Surface(shape = CircleShape, color = Accent.copy(alpha = 0.12f)) {
@@ -155,13 +161,11 @@ fun TrackRow(
     }
 }
 
-fun displayTitle(raw: String): String = PersianText.cleanDisplayTitle(raw)
+fun displayTitle(raw: String): String = PersianText.cleanDisplayTitle(raw).ifBlank { "آهنگ بدون عنوان" }
 
 @Composable
 fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Box(Modifier.width(3.dp).height(22.dp).background(Accent, RoundedCornerShape(50)))
-        Spacer(Modifier.width(10.dp))
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         action?.invoke()
     }

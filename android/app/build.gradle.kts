@@ -26,8 +26,8 @@ android {
         applicationId = "ir.musika.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.3-foundation"
+        versionCode = 10
+        versionName = "0.1.9-foundation"
         buildConfigField("String", "BAZAAR_RSA_PUBLIC_KEY", buildConfigString(bazaarProperties.getProperty("rsaPublicKey", "").trim()))
         buildConfigField("String", "BAZAAR_SUBSCRIPTION_PRODUCT_ID", buildConfigString(bazaarProperties.getProperty("subscriptionProductId", "").trim()))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
