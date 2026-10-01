@@ -6,6 +6,9 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -35,6 +38,9 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -68,7 +74,8 @@ internal fun SearchComposer(query: String, lyricsMode: Boolean, onQuery: (String
         }
         Surface(shape = RoundedCornerShape(16.dp), color = Color.White, border = BorderStroke(2.dp, outline)) {
             Row(Modifier.fillMaxWidth().padding(end = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextField(query, onQuery, modifier = Modifier.weight(1f).focusRequester(fieldFocus).onFocusChanged { focused = it.isFocused },
+                TextField(query, onQuery, modifier = Modifier.weight(1f).focusRequester(fieldFocus).onFocusChanged { focused = it.isFocused }
+                    .semantics { contentDescription = if (lyricsMode) "متن آهنگ برای جستجو" else "نام آهنگ یا خواننده برای جستجو" },
                     placeholder = { Text(if (lyricsMode) "کلماتی که یادت مونده…" else "نام آهنگ یا خواننده…", style = MaterialTheme.typography.bodyMedium) },
                     leadingIcon = { Icon(if (lyricsMode) Icons.Rounded.FormatQuote else Icons.Rounded.Search, null) },
                     trailingIcon = { if (query.isNotEmpty()) IconButton(onClick = { onQuery("") }) { Icon(Icons.Rounded.Close, "پاک‌کردن عبارت جستجو", modifier = Modifier.size(20.dp)) } },
@@ -106,26 +113,28 @@ internal fun SearchDiscoveryHero(lyricsMode: Boolean) {
     val entrance by animateFloatAsState(if (appeared) 1f else 0f, tween(280), label = "search-hero-entrance")
     Surface(shape = RoundedCornerShape(20.dp), color = Color.Transparent,
         modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = entrance; translationY = (1f - entrance) * 12.dp.toPx() }) {
-        Row(Modifier.background(Brush.linearGradient(listOf(Color(0xFF1D5338), Color(0xFF17352C), SurfaceColor))).padding(20.dp),
-            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (lyricsMode) "از خاطره تا آهنگ" else "پیدا کن. پلی کن.", color = Accent, style = MaterialTheme.typography.labelMedium)
-                Text(if (lyricsMode) "اسمش یادت نیست؟\nبا متن پیداش کن" else "آهنگ بعدی‌ات\nاینجاست", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(if (lyricsMode) "همان کلماتی را بنویس که از آهنگ در ذهنت مانده." else "از آهنگ‌های آشنا تا حال‌وهوای تازه؛ با یک جستجو شروع کن.",
-                    color = TextSecondary, style = MaterialTheme.typography.bodySmall)
-            }
-            Box(Modifier.size(76.dp).rotate(-12f).background(Color.Black.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
-                if (lyricsMode) Icon(Icons.Rounded.FormatQuote, null, tint = Accent, modifier = Modifier.size(46.dp))
-                else Canvas(Modifier.size(66.dp)) {
-                    val center = Offset(size.width / 2, size.height / 2)
-                    drawCircle(Color.White.copy(alpha = 0.14f), radius = size.minDimension * 0.46f, style = Stroke(1.dp.toPx()))
-                    drawCircle(Color.White.copy(alpha = 0.1f), radius = size.minDimension * 0.33f, style = Stroke(1.dp.toPx()))
-                    drawCircle(Accent, radius = size.minDimension * 0.16f)
-                    drawCircle(OnAccent, radius = size.minDimension * 0.045f)
-                    listOf(0.22f, 0.43f, 0.62f, 0.35f, 0.52f).forEachIndexed { i, height ->
-                        val x = center.x - 16.dp.toPx() + i * 8.dp.toPx()
-                        val y = size.height * height * 0.35f
-                        drawLine(Accent.copy(alpha = 0.85f), Offset(x, center.y - y), Offset(x, center.y + y), 3.dp.toPx(), StrokeCap.Round)
+        Crossfade(lyricsMode, animationSpec = tween(180), label = "search-hero-mode") { lyrics ->
+            Row(Modifier.background(Brush.linearGradient(listOf(Color(0xFF1D5338), Color(0xFF17352C), SurfaceColor))).padding(20.dp),
+                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (lyrics) "از خاطره تا آهنگ" else "پیدا کن. پلی کن.", color = Accent, style = MaterialTheme.typography.labelMedium)
+                    Text(if (lyrics) "اسمش یادت نیست؟\nبا متن پیداش کن" else "آهنگ بعدی‌ات\nاینجاست", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
+                    Text(if (lyrics) "همان کلماتی را بنویس که از آهنگ در ذهنت مانده." else "از آهنگ‌های آشنا تا حال‌وهوای تازه؛ با یک جستجو شروع کن.",
+                        color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                }
+                Box(Modifier.size(76.dp).rotate(-12f).background(Color.Black.copy(alpha = 0.22f), CircleShape), contentAlignment = Alignment.Center) {
+                    if (lyrics) Icon(Icons.Rounded.FormatQuote, null, tint = Accent, modifier = Modifier.size(46.dp))
+                    else Canvas(Modifier.size(66.dp)) {
+                        val center = Offset(size.width / 2, size.height / 2)
+                        drawCircle(Color.White.copy(alpha = 0.14f), radius = size.minDimension * 0.46f, style = Stroke(1.dp.toPx()))
+                        drawCircle(Color.White.copy(alpha = 0.1f), radius = size.minDimension * 0.33f, style = Stroke(1.dp.toPx()))
+                        drawCircle(Accent, radius = size.minDimension * 0.16f)
+                        drawCircle(OnAccent, radius = size.minDimension * 0.045f)
+                        listOf(0.22f, 0.43f, 0.62f, 0.35f, 0.52f).forEachIndexed { i, height ->
+                            val x = center.x - 16.dp.toPx() + i * 8.dp.toPx()
+                            val y = size.height * height * 0.35f
+                            drawLine(Accent.copy(alpha = 0.85f), Offset(x, center.y - y), Offset(x, center.y + y), 3.dp.toPx(), StrokeCap.Round)
+                        }
                     }
                 }
             }
@@ -134,12 +143,13 @@ internal fun SearchDiscoveryHero(lyricsMode: Boolean) {
 }
 
 @Composable
-internal fun SearchHistoryChip(entry: RecentSearch, onSearch: () -> Unit, onRemove: () -> Unit) {
-    Surface(shape = ButtonShape, color = SurfaceElevated, border = BorderStroke(1.dp, Border)) {
+internal fun SearchHistoryChip(entry: RecentSearch, onSearch: () -> Unit, onRemove: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(modifier = modifier, shape = ButtonShape, color = SurfaceElevated, border = BorderStroke(1.dp, Border)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Row(Modifier.widthIn(max = 220.dp).clickable(onClick = onSearch).heightIn(min = 48.dp).padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(if (entry.lyrics) Icons.Rounded.FormatQuote else Icons.Rounded.History, null, tint = TextSecondary, modifier = Modifier.size(18.dp))
+                Icon(if (entry.lyrics) Icons.Rounded.FormatQuote else Icons.Rounded.History,
+                    if (entry.lyrics) "جستجو با متن آهنگ" else "جستجو با نام آهنگ یا خواننده", tint = TextSecondary, modifier = Modifier.size(18.dp))
                 Text(entry.query, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.bodyMedium)
             }
             IconButton(onClick = onRemove) { Icon(Icons.Rounded.Close, "حذف «${entry.query}» از جستجوهای اخیر", tint = TextMuted, modifier = Modifier.size(16.dp)) }
@@ -149,9 +159,13 @@ internal fun SearchHistoryChip(entry: RecentSearch, onSearch: () -> Unit, onRemo
 
 @Composable
 internal fun SearchArtistTile(name: String, color: Color, onSearch: () -> Unit) {
-    Column(Modifier.width(104.dp).clip(CardShape).clickable(onClick = onSearch).padding(vertical = 8.dp),
+    val interaction = remember { MutableInteractionSource() }
+    val pressed by interaction.collectIsPressedAsState()
+    val scale by animateFloatAsState(if (pressed) 0.95f else 1f, tween(110), label = "search-artist-press")
+    Column(Modifier.width(104.dp).graphicsLayer { scaleX = scale; scaleY = scale }.clip(CardShape)
+        .clickable(interactionSource = interaction, indication = LocalIndication.current, onClick = onSearch).padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Box(Modifier.size(72.dp).background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.35f))), CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(72.dp).background(Brush.linearGradient(listOf(color, color.copy(alpha = 0.35f))), CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
             Text(name.take(1), color = Color.White, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
             Box(Modifier.align(Alignment.BottomEnd).size(24.dp).background(SurfaceElevated, CircleShape), contentAlignment = Alignment.Center) {
                 Icon(Icons.Rounded.MusicNote, null, tint = Accent, modifier = Modifier.size(15.dp))
@@ -167,7 +181,11 @@ internal fun SearchDiscoveryTiles(onSearch: (String) -> Unit) {
         discoverCategories.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 pair.forEach { category ->
-                    Surface(onClick = { onSearch(category.query) }, modifier = Modifier.weight(1f), shape = RoundedCornerShape(16.dp), color = Color.Transparent) {
+                    val interaction = remember { MutableInteractionSource() }
+                    val pressed by interaction.collectIsPressedAsState()
+                    val scale by animateFloatAsState(if (pressed) 0.97f else 1f, tween(110), label = "search-category-press")
+                    Surface(onClick = { onSearch(category.query) }, interactionSource = interaction,
+                        modifier = Modifier.weight(1f).graphicsLayer { scaleX = scale; scaleY = scale }, shape = RoundedCornerShape(16.dp), color = Color.Transparent) {
                         Box(Modifier.heightIn(min = 122.dp).background(Brush.linearGradient(listOf(category.color, category.color.copy(alpha = 0.48f))))) {
                             Box(Modifier.align(Alignment.BottomEnd).offset(x = 12.dp, y = 16.dp).rotate(-14f).size(70.dp)
                                 .background(Color.Black.copy(alpha = 0.2f), RoundedCornerShape(14.dp)), contentAlignment = Alignment.Center) {
@@ -175,7 +193,7 @@ internal fun SearchDiscoveryTiles(onSearch: (String) -> Unit) {
                             }
                             Column(Modifier.padding(16.dp).padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(category.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(category.query, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                Text(if (category.query == category.title) "جستجوی آهنگ‌ها" else category.query, color = Color.White.copy(alpha = 0.8f), style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
                         }
                     }
@@ -198,8 +216,7 @@ internal fun SearchStatusCard(outcome: SearchOutcome, count: Int, onCancel: () -
                 Text(if (running) if (count > 0) "هنوز داریم می‌گردیم؛ همین حالا هم می‌توانی پخش کنی." else "نتیجه‌ها به‌تدریج اینجا ظاهر می‌شوند."
                     else "آهنگ‌های پیدا‌شده در دسترس‌اند.", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
             }
-            IconButton(onClick = if (running) onCancel else onRetry) { Icon(if (running) Icons.Rounded.Close else Icons.Rounded.Refresh,
-                if (running) "توقف جستجو" else "جستجوی دوباره", tint = TextPrimary) }
+            TextButton(onClick = if (running) onCancel else onRetry) { Text(if (running) "توقف" else "دوباره", color = TextPrimary) }
         }
     }
 }
@@ -221,7 +238,11 @@ internal fun SearchEmptyPanel(title: String, message: String, icon: ImageVector,
 @Composable
 internal fun SearchTopResult(track: TrackCandidate, favorite: Boolean, current: Boolean, loading: Boolean,
                              onPlay: () -> Unit, onFavorite: () -> Unit, onMore: () -> Unit, footer: @Composable () -> Unit) {
-    Surface(shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.dp, Accent.copy(alpha = 0.25f))) {
+    var appeared by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { appeared = true }
+    val entrance by animateFloatAsState(if (appeared) 1f else 0f, tween(220), label = "search-top-result")
+    Surface(shape = RoundedCornerShape(20.dp), color = Color.Transparent, border = BorderStroke(1.dp, Accent.copy(alpha = 0.25f)),
+        modifier = Modifier.graphicsLayer { alpha = entrance; scaleX = 0.98f + entrance * 0.02f; scaleY = scaleX }) {
         Column(Modifier.background(Brush.linearGradient(listOf(AccentDeep, Color(0xFF20372B), SurfaceElevated))).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -236,12 +257,12 @@ internal fun SearchTopResult(track: TrackCandidate, favorite: Boolean, current: 
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Button(onClick = onPlay, enabled = !loading, shape = ButtonShape, contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp)) {
+                Button(onClick = onPlay, enabled = !loading, modifier = Modifier.weight(1f), shape = ButtonShape, contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)) {
                     if (loading) CircularProgressIndicator(Modifier.size(20.dp), color = OnAccent, strokeWidth = 2.dp)
                     else Icon(if (current) Icons.Rounded.GraphicEq else Icons.Rounded.PlayArrow, null, modifier = Modifier.size(22.dp))
-                    Text(if (loading) "آماده‌سازی…" else if (current) "پخش‌کننده" else "پخش آهنگ", Modifier.padding(start = 6.dp))
+                    Text(if (loading) "آماده‌سازی…" else if (current) "پخش‌کننده" else "پخش آهنگ", Modifier.weight(1f).padding(start = 6.dp), maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
-                Spacer(Modifier.weight(1f))
+                Spacer(Modifier.width(8.dp))
                 FavoriteIconButton(favorite, onFavorite)
                 IconButton(onClick = onMore) { Icon(Icons.Rounded.MoreVert, "گزینه‌های آهنگ", tint = TextPrimary) }
             }

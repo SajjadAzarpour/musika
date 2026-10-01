@@ -5,7 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,7 +13,6 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.*
 import androidx.compose.material3.*
@@ -31,7 +30,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
 import ir.musika.app.SearchOutcome
 import ir.musika.app.storage.DownloadEntity
-import ir.musika.app.storage.TrackEntity
 import ir.musika.engine.TrackCandidate
 import ir.musika.engine.TrackMatcher
 import ir.musika.engine.SearchResultGrouping
@@ -74,7 +72,7 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
         results.associate { candidate -> candidate.provisionalId to (savedById[candidate.provisionalId]
             ?: saved.firstOrNull { SearchResultGrouping.sameResult(it.candidate(), candidate) }) }
     }
-    val offlineIds = remember(saved, jobs) {
+    val offlineIds = remember(saved) {
         saved.filter { it.localPath?.let { path -> java.io.File(path).isFile } == true }.mapTo(hashSetOf()) { it.id }
     }
     val ranked = remember(results, scores, submittedQuery, submittedLyricsMode) {
@@ -89,6 +87,7 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
     }
     val activeJobs = remember(jobs) { jobs.filter { it.state in setOf("QUEUED", "RUNNING") }.sortedBy { it.createdAt } }
     val pendingDownloads = remember(preparing, activeJobs) { preparing.values.filter { t -> activeJobs.none { it.trackId == t.provisionalId } } }
+    val downloadCount = activeJobs.size + pendingDownloads.size
     val browse = outcome == SearchOutcome.IDLE || query.isBlank()
     val editing = submittedQuery.isNotBlank() && (query.trim() != submittedQuery || lyricsMode != submittedLyricsMode)
     val topResult = if (!searching && filter == SearchFilter.ALL) shown.firstOrNull() else null
@@ -104,14 +103,15 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(14.dp)) {
             if (activeJobs.isNotEmpty() || pendingDownloads.isNotEmpty()) {
                 item(key = "downloads-header") {
-                    Surface(onClick = { showAllDownloads = !showAllDownloads }, color = SurfaceElevated, shape = CardShape) {
+                    Surface(modifier = if (downloadCount > 1) Modifier.clickable { showAllDownloads = !showAllDownloads } else Modifier,
+                        color = SurfaceElevated, shape = CardShape) {
                         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.Download, null, tint = Accent, modifier = Modifier.size(20.dp))
                             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
-                                Text("${persianNumber(activeJobs.size + pendingDownloads.size)} دانلود در جریان", style = MaterialTheme.typography.titleSmall)
-                                Text(if (showAllDownloads) "برای جمع‌کردن فهرست بزن" else "پیشرفت دانلودت همین‌جاست؛ برای همه بزن", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                Text("${persianNumber(downloadCount)} دانلود در جریان", style = MaterialTheme.typography.titleSmall)
+                                Text(if (downloadCount == 1) "پیشرفت و وضعیت دانلود را همین‌جا ببین." else if (showAllDownloads) "برای جمع‌کردن فهرست بزن" else "پیشرفت دانلودت همین‌جاست؛ برای همه بزن", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                             }
-                            Icon(if (showAllDownloads) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            if (downloadCount > 1) Icon(if (showAllDownloads) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
                                 if (showAllDownloads) "جمع‌کردن دانلودها" else "دیدن همهٔ دانلودها", tint = TextSecondary)
                         }
                     }
@@ -134,7 +134,8 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                             items(history, key = { "${it.lyrics}:${it.query}" }) { entry ->
                                 SearchHistoryChip(entry,
                                     onSearch = { focus.clearFocus(); if (entry.lyrics) vm.searchLyrics(entry.query) else vm.search(entry.query, explore = true) },
-                                    onRemove = { vm.removeSearchHistory(entry) })
+                                    onRemove = { vm.removeSearchHistory(entry) },
+                                    modifier = Modifier.animateItem(fadeInSpec = tween(150), placementSpec = tween(180), fadeOutSpec = tween(100)))
                             }
                         }
                     }
@@ -154,7 +155,12 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                         }
                     }
                 } else {
-                    item(key = "artists-title") { SectionHeader("از اینجا شروع کن") }
+                    item(key = "artists-title") {
+                        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            SectionHeader("از اینجا شروع کن")
+                            Text("خواننده‌ای را انتخاب کن تا آهنگ‌هایش را پیدا کنیم.", color = TextSecondary, style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
                     item(key = "artists") {
                         val names = listOf("معین", "شادمهر", "داریوش", "گوگوش", "سیاوش قمیشی")
                         val colors = listOf(Color(0xFF7355B6), Color(0xFF347D75), Color(0xFFB05D45), Color(0xFFAB507C), Color(0xFF4675A6))

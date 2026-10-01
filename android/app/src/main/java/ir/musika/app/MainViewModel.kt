@@ -252,7 +252,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     else -> Unit
                 } }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { searchError() }
+            catch (e: Exception) { if (generation == searchGeneration) searchError() }
             finally { if (generation == searchGeneration) _searching.value = false }
         }
     }
@@ -302,7 +302,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 else -> SearchOutcome.EMPTY
             }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { searchError() }
+            catch (e: Exception) { if (generation == searchGeneration) searchError() }
             finally { if (generation == searchGeneration) _searching.value = false }
         }
     }
