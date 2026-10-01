@@ -46,6 +46,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.musika.app.SearchOutcome
+import ir.musika.app.artistNameForDisplay
 import ir.musika.app.storage.RecentSearch
 import ir.musika.engine.TrackCandidate
 
@@ -245,7 +246,9 @@ internal fun SearchTopResult(track: TrackCandidate, favorite: Boolean, current: 
                 TrackCover(track.coverUrl, 80.dp)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(displayTitle(track.title), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist.ifBlank { "هنرمند نامشخص" }, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    artistNameForDisplay(track.artist)?.let { artist ->
+                        Text(artist, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
             Row(verticalAlignment = Alignment.CenterVertically) {

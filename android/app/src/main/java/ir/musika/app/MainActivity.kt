@@ -151,7 +151,9 @@ private fun MiniPlayer(player: PlayerUiState, favorite: Boolean, onFavorite: () 
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(displayTitle(track.title), style = MaterialTheme.typography.bodyMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(track.artist.ifBlank { "هنرمند نامشخص" }, style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    artistNameForDisplay(track.artist)?.let { artist ->
+                        Text(artist, style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 FavoriteIconButton(favorite, onFavorite)
                 IconButton(onClick = onToggle, enabled = !player.isBuffering && player.preparingId == null) {

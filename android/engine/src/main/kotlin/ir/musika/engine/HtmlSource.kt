@@ -5,26 +5,39 @@ import org.jsoup.Jsoup
 import org.jsoup.nodes.Document
 import java.net.URLEncoder
 
-/** Bounded declarative source. Candidate selectors must be reviewed against real fixtures. */
+/** Common music card selectors used by sites with a conventional article/card layout. */
+val DEFAULT_MUSIC_RESULT_SELECTOR = """
+    article h1 a, article h2 a, article h3 a, article h4 a,
+    h1 a, h2 a, h3 a, h4 a,
+    .post-title a, .entry-title a, .song-title a, .music-title a, .title a,
+    article header > a, a.post
+""".trimIndent().replace("\n", " ")
+
+/** Bounded declarative source. Candidate selectors are tailored to known result-card layouts. */
 data class HtmlSourceSpec(
     val id: String,
     val baseUrl: String,
     val searchTemplate: String,
-    val resultSelector: String = "article h2 a, h2 a",
+    val resultSelector: String = DEFAULT_MUSIC_RESULT_SELECTOR,
     val audioSelector: String = "audio[src], audio source[src], a[href]",
     val mediaHosts: Set<String> = emptySet(),
     val enabled: Boolean = false
 )
-class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHttp) : MusicSource {
+class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHttp) : MusicSource, LyricsSearchSource {
     override val id = spec.id
     override suspend fun search(query: String): List<TrackCandidate> {
         require(spec.enabled) { "Source has not been explicitly enabled" }
         require(spec.searchTemplate.count { it == '{' } == 1 && "{query}" in spec.searchTemplate)
-        val address = spec.searchTemplate.replace("{query}", URLEncoder.encode(query.take(240), "UTF-8"))
+        val address = spec.searchTemplate.replace("{query}", encodeQuery(query.take(240)))
         val result = http.get(address)
         require(result.status == 200) { "HTTP ${result.status}" }
         val doc = Jsoup.parse(result.text(), result.finalUrl)
-        return parseSearch(doc, id, spec.resultSelector, http.scope.allHosts).take(12)
+        return parseSearch(doc, id, spec.resultSelector, http.scope.allHosts)
+            .map { it to TrackMatcher.score(query, it) }
+            .filter { it.second > 0.0 }
+            .sortedByDescending { it.second }
+            .take(12)
+            .map { it.first }
     }
     override suspend fun resolve(candidate: TrackCandidate): List<ResolvedAudio> {
         require(candidate.sourceId == id)
@@ -47,11 +60,11 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
      * category listings are never songs and are skipped without fetching.
      * Bounded: [candidatesToCheck] detail fetches per source.
      */
-    suspend fun searchByLyrics(phrase: String, candidatesToCheck: Int = 3): List<TrackCandidate> {
+    override suspend fun searchByLyrics(phrase: String, candidatesToCheck: Int): List<TrackCandidate> {
         require(spec.enabled) { "Source has not been explicitly enabled" }
         val wanted = PersianText.normalize(phrase).take(240)
         if (wanted.isBlank()) return emptyList()
-        val address = spec.searchTemplate.replace("{query}", URLEncoder.encode(phrase.take(240), "UTF-8"))
+        val address = spec.searchTemplate.replace("{query}", encodeQuery(phrase.take(240)))
         val result = http.get(address)
         if (result.status != 200) return emptyList()
         val doc = Jsoup.parse(result.text(), result.finalUrl)
@@ -88,6 +101,8 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
         return found
     }
     companion object {
+        private fun encodeQuery(query: String): String = URLEncoder.encode(query, "UTF-8").replace("+", "%20")
+
         /** Cover images are bounded to the source's own domains like any other fetch. */
         fun coverFor(anchor: org.jsoup.nodes.Element, allowed: Set<String>): String? {
             val scope = anchor.closest("article") ?: anchor.parent() ?: return null

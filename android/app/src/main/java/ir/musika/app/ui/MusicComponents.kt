@@ -23,6 +23,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
+import ir.musika.app.artistNameForDisplay
 import ir.musika.engine.SearchResultGrouping
 import ir.musika.engine.TrackCandidate
 
@@ -30,6 +31,7 @@ import ir.musika.engine.TrackCandidate
 fun MusicTrackRow(track: TrackCandidate, onPlay: () -> Unit, onMore: (() -> Unit)? = null,
                   isCurrent: Boolean = false, isLoading: Boolean = false, downloaded: Boolean = false,
                   favorite: Boolean = false, onFavorite: (() -> Unit)? = null) {
+    val artist = artistNameForDisplay(track.artist)
     Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onPlay).padding(vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically) {
         TrackCover(track.coverUrl, 52.dp)
@@ -37,13 +39,17 @@ fun MusicTrackRow(track: TrackCandidate, onPlay: () -> Unit, onMore: (() -> Unit
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text(displayTitle(track.title), color = if (isCurrent) Accent else TextPrimary,
                 style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                if (downloaded) {
-                    Icon(Icons.Rounded.DownloadForOffline, "دانلودشده", tint = Accent, modifier = Modifier.size(14.dp))
-                    Spacer(Modifier.width(4.dp))
+            if (downloaded || artist != null) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (downloaded) {
+                        Icon(Icons.Rounded.DownloadForOffline, "دانلودشده", tint = Accent, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(4.dp))
+                    }
+                    artist?.let { name ->
+                        Text(name, style = MaterialTheme.typography.bodySmall,
+                            color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
-                Text(track.artist.ifBlank { "هنرمند نامشخص" }, style = MaterialTheme.typography.bodySmall,
-                    color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
         if (isLoading) CircularProgressIndicator(Modifier.padding(10.dp).size(20.dp), strokeWidth = 2.dp, color = Accent)
@@ -107,7 +113,9 @@ fun SongActionsSheet(vm: MainViewModel, track: TrackCandidate, askNotifications:
                     Spacer(Modifier.width(14.dp))
                     Column(Modifier.weight(1f)) {
                         Text(displayTitle(track.title), style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                        Text(track.artist, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        artistNameForDisplay(track.artist)?.let { artist ->
+                            Text(artist, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                        }
                     }
                 }
                 HorizontalDivider(color = Border)

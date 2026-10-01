@@ -20,8 +20,22 @@ class SearchCoordinator(
     private val totalTimeoutMs: Long = 15_000,
     private val minimumScore: Double = 1.0
 ) {
-    init { require(concurrency in 1..6); require(totalTimeoutMs > 0); require(minimumScore in 0.0..1.0) }
+    private val sourcesById = sources.associateBy { it.id }
+
+    init {
+        require(sourcesById.size == sources.size) { "Music source ids must be unique" }
+        require(concurrency in 1..6)
+        require(totalTimeoutMs > 0)
+        require(minimumScore in 0.0..1.0)
+    }
     val sourceCount: Int get() = sources.size
+
+    private fun sourcesInOrder(orderedSourceIds: List<String>): List<MusicSource> {
+        require(orderedSourceIds.size == sources.size && orderedSourceIds.toSet() == sourcesById.keys) {
+            "Source order must contain each configured source exactly once"
+        }
+        return orderedSourceIds.map(sourcesById::getValue)
+    }
 
     /** Searches only the requested source window and leaves audio resolution until playback. */
     fun searchPage(
@@ -30,10 +44,15 @@ class SearchCoordinator(
         sourceLimit: Int,
         maxCandidates: Int = 20,
         lyricsOnly: Boolean = false,
+        perSourceTimeoutMs: Long = sourceTimeoutMs,
+        pageTimeoutMs: Long = totalTimeoutMs,
+        orderedSourceIds: List<String> = sources.map { it.id },
     ): Flow<SearchEvent> = channelFlow {
         require(sourceOffset >= 0 && sourceLimit > 0 && maxCandidates > 0)
+        require(perSourceTimeoutMs > 0 && pageTimeoutMs > 0)
         val query = PersianText.normalize(raw).take(240)
-        val pageSources = sources.drop(sourceOffset).take(sourceLimit)
+        val orderedSources = sourcesInOrder(orderedSourceIds)
+        val pageSources = orderedSources.drop(sourceOffset).take(sourceLimit)
         send(SearchEvent.Started(pageSources.size))
         if (query.isBlank() || pageSources.isEmpty()) { send(SearchEvent.Finished(false)); return@channelFlow }
 
@@ -41,15 +60,15 @@ class SearchCoordinator(
         val emittedCount = AtomicInteger()
         val found = AtomicBoolean(false)
         val gate = Semaphore(concurrency)
-        withTimeoutOrNull(totalTimeoutMs) {
+        withTimeoutOrNull(pageTimeoutMs) {
             supervisorScope {
-                pageSources.forEachIndexed { index, source -> launch {
+                val workers = pageSources.mapIndexed { index, source -> launch {
                     delay((index / concurrency) * staggerMs)
                     gate.withPermit {
                         try {
-                            val inTime = withTimeoutOrNull(sourceTimeoutMs) {
+                            val inTime = withTimeoutOrNull(perSourceTimeoutMs) {
                                 val matches = if (lyricsOnly) {
-                                    (source as? HtmlMusicSource)?.searchByLyrics(query, candidatesToCheck = 1)
+                                    (source as? LyricsSearchSource)?.searchByLyrics(query, candidatesToCheck = 1)
                                         .orEmpty().map { it to 1.0 }
                                 } else {
                                     source.search(query).take(12)
@@ -73,7 +92,8 @@ class SearchCoordinator(
                             send(SearchEvent.SourceFailed(source.id, e.javaClass.simpleName))
                         }
                     }
-                } }.joinAll()
+                } }
+                workers.joinAll()
             }
         }
         send(SearchEvent.Finished(found.get()))
@@ -81,15 +101,16 @@ class SearchCoordinator(
 
     fun search(raw: String, firstPlayableOnly: Boolean = true): Flow<SearchEvent> = channelFlow {
         val query = PersianText.normalize(raw).take(240)
-        send(SearchEvent.Started(sources.size))
-        if (query.isBlank() || sources.isEmpty()) { send(SearchEvent.Finished(false)); return@channelFlow }
+        val randomizedSources = sources.shuffled()
+        send(SearchEvent.Started(randomizedSources.size))
+        if (query.isBlank() || randomizedSources.isEmpty()) { send(SearchEvent.Finished(false)); return@channelFlow }
         val won = AtomicBoolean(false)
         val found = AtomicBoolean(false)
         val gate = Semaphore(concurrency)
         val stop = CompletableDeferred<Unit>()
         withTimeoutOrNull(totalTimeoutMs) {
             supervisorScope {
-                val workers = sources.mapIndexed { index, source -> launch {
+                val workers = randomizedSources.mapIndexed { index, source -> launch {
                     delay((index / concurrency) * staggerMs)
                     gate.withPermit {
                         if (firstPlayableOnly && won.get()) return@withPermit

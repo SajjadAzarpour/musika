@@ -47,6 +47,8 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
     val results by vm.results.collectAsStateWithLifecycle()
     val scores by vm.scores.collectAsStateWithLifecycle()
     val searching by vm.searching.collectAsStateWithLifecycle()
+    val loadingMore by vm.loadingMoreResults.collectAsStateWithLifecycle()
+    val canLoadMore by vm.canLoadMoreResults.collectAsStateWithLifecycle()
     val outcome by vm.searchOutcome.collectAsStateWithLifecycle()
     val submittedQuery by vm.submittedQuery.collectAsStateWithLifecycle()
     val submittedLyricsMode by vm.submittedLyricsMode.collectAsStateWithLifecycle()
@@ -64,6 +66,8 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
     val focus = LocalFocusManager.current
     val fieldFocus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
+    val currentSearchBusy by rememberUpdatedState(searching || loadingMore)
+    val currentCanLoadMore by rememberUpdatedState(canLoadMore)
     val runSearch = { focus.clearFocus(); if (lyricsMode) vm.searchLyrics(query) else vm.search(query, explore = true) }
     val retrySearch = { focus.clearFocus(); if (submittedLyricsMode) vm.searchLyrics(submittedQuery) else vm.search(submittedQuery, explore = true) }
     val savedById = remember(saved) { saved.associateBy { it.id } }
@@ -94,6 +98,22 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
 
     LaunchedEffect(searching, submittedQuery, submittedLyricsMode) {
         if (searching) { filter = SearchFilter.ALL; listState.scrollToItem(0) }
+    }
+
+    LaunchedEffect(listState, submittedQuery, submittedLyricsMode) {
+        var triggeredNearEnd = false
+        snapshotFlow {
+            val info = listState.layoutInfo
+            val lastVisible = info.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val nearEnd = info.totalItemsCount > 0 && lastVisible >= info.totalItemsCount - 6
+            nearEnd to listState.isScrollInProgress
+        }.distinctUntilChanged().collect { (nearEnd, scrolling) ->
+            if (!nearEnd) triggeredNearEnd = false
+            else if (scrolling && !triggeredNearEnd && !currentSearchBusy && currentCanLoadMore) {
+                triggeredNearEnd = true
+                vm.loadMoreSearchResults()
+            }
+        }
     }
 
     Column(Modifier.fillMaxSize()) {
@@ -232,6 +252,26 @@ fun SearchScreen(vm: MainViewModel, askNotifications: () -> Unit) {
                             SearchOutcome.STOPPED -> SearchEmptyPanel("جستجو متوقف شد", "هر زمان خواستی دوباره جستجو کن.", Icons.Rounded.PauseCircleOutline, "تلاش دوباره", retrySearch)
                             else -> SearchEmptyPanel("این بار پیداش نکردیم", if (submittedLyricsMode) "بخش دیگری از متن را امتحان کن." else "املای دیگری را جستجو کن.",
                                 Icons.Rounded.SearchOff, "ویرایش عبارت") { fieldFocus.requestFocus(); keyboard?.show() }
+                        }
+                    }
+                }
+                if (loadingMore || (!searching && canLoadMore)) {
+                    item(key = "search-pagination") {
+                        if (loadingMore) {
+                            Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.Center,
+                                verticalAlignment = Alignment.CenterVertically) {
+                                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Accent)
+                                Text("در حال جستجوی منابع بیشتر…", Modifier.padding(start = 10.dp),
+                                    style = MaterialTheme.typography.labelMedium, color = TextSecondary)
+                                TextButton(onClick = vm::cancelSearch, contentPadding = PaddingValues(horizontal = 8.dp)) {
+                                    Text("توقف", color = TextMuted)
+                                }
+                            }
+                        } else {
+                            OutlinedButton(onClick = vm::loadMoreSearchResults, modifier = Modifier.fillMaxWidth()) {
+                                Icon(Icons.Rounded.ExpandMore, null, modifier = Modifier.size(20.dp))
+                                Text("نتیجه‌های بیشتر", Modifier.padding(start = 6.dp))
+                            }
                         }
                     }
                 }

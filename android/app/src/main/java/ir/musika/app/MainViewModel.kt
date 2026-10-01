@@ -16,8 +16,6 @@ import ir.musika.app.storage.*
 import ir.musika.app.download.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import java.io.File
 
 data class PlayerUiState(
@@ -58,9 +56,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ++searchGeneration
             searchJob?.cancel()
             _searching.value = false
+            _loadingMoreResults.value = false
+            _canLoadMoreResults.value = false
+            activeSearchPageOffset = null
+            nextSearchSourceOffset = 0
+            orderedSearchSourceIds = emptyList()
             _searchOutcome.value = SearchOutcome.IDLE
             _hasSearched.value = false
             _results.value = emptyList()
+            _scores.value = emptyMap()
             alternateSearchResults = emptyList()
             _submittedQuery.value = ""
         }
@@ -69,10 +73,13 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearSearchHistory() = graph.history.clearSearches()
     fun removeSearchHistory(entry: RecentSearch) = graph.history.removeSearch(entry)
     fun cancelSearch() {
-        if (!_searching.value) return
+        if (!_searching.value && !_loadingMoreResults.value) return
+        activeSearchPageOffset?.let { nextSearchSourceOffset = it }
+        _canLoadMoreResults.value = nextSearchSourceOffset < orderedSearchSourceIds.size && alternateSearchResults.size < maxSearchResults
         ++searchGeneration
         searchJob?.cancel()
         _searching.value = false
+        _loadingMoreResults.value = false
         _searchOutcome.value = SearchOutcome.STOPPED
     }
     fun clearListeningHistory() = graph.history.clearRecent()
@@ -104,6 +111,10 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val message = _message.asStateFlow()
     private val _searching = MutableStateFlow(false)
     val searching = _searching.asStateFlow()
+    private val _loadingMoreResults = MutableStateFlow(false)
+    val loadingMoreResults = _loadingMoreResults.asStateFlow()
+    private val _canLoadMoreResults = MutableStateFlow(false)
+    val canLoadMoreResults = _canLoadMoreResults.asStateFlow()
     private val _player = MutableStateFlow(PlayerUiState())
     val player = _player.asStateFlow()
     private val _showPlayer = MutableStateFlow(false)
@@ -131,6 +142,19 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private var lyricsGeneration = 0
     private val shuffleVisited = mutableSetOf<Int>()
     private var alternateSearchResults = emptyList<TrackCandidate>()
+    private var activeSearchTerm = ""
+    private var lyricsSearch = false
+    private var nextSearchSourceOffset = 0
+    private var activeSearchPageOffset: Int? = null
+    private var orderedSearchSourceIds = emptyList<String>()
+    private var previousSearchFirstSourceId: String? = null
+    private val seenSearchResultIds = mutableSetOf<String>()
+    private val failedSearchSources = mutableSetOf<String>()
+    private val searchSourceBatchSize = 8
+    private val pageCandidateLimit = 20
+    private val perSourceSearchTimeoutMs = 9_000L
+    private val searchPageTimeoutMs = 30_000L
+    private val maxSearchResults = 120
     private var controller: MediaController? = null
     private var endedTrackId: String? = null
     private val controllerFuture = MediaController.Builder(
@@ -207,6 +231,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    @Suppress("UNUSED_PARAMETER")
     fun search(query: String, explore: Boolean = false) {
         if (query.isBlank()) { _message.value = "نام آهنگ یا خواننده را بنویس"; return }
         _searchQuery.value = query.trim().take(150)
@@ -216,44 +241,131 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lyricsMode.value = false
         _hasSearched.value = true
         graph.history.searched(_searchQuery.value)
+        startPagedSearch(term, lyricsOnly = false)
+    }
+
+    private fun startPagedSearch(term: String, lyricsOnly: Boolean) {
         val generation = ++searchGeneration
-        searchJob?.cancel(); _results.value = emptyList(); _scores.value = emptyMap()
+        searchJob?.cancel()
+        activeSearchPageOffset = null
+        activeSearchTerm = term
+        lyricsSearch = lyricsOnly
+        orderedSearchSourceIds = randomizeSearchSources()
+        nextSearchSourceOffset = 0
+        seenSearchResultIds.clear()
+        failedSearchSources.clear()
+        _results.value = emptyList()
+        _scores.value = emptyMap()
         alternateSearchResults = emptyList()
+        _loadingMoreResults.value = false
         _searching.value = true
+        _canLoadMoreResults.value = orderedSearchSourceIds.isNotEmpty()
         _searchOutcome.value = SearchOutcome.SEARCHING
         searchJob = viewModelScope.launch {
-            val candidates = linkedMapOf<String, TrackCandidate>()
-            val playableIds = mutableSetOf<String>()
-            val failedSources = mutableSetOf<String>()
-            try {
-                graph.search.search(term, firstPlayableOnly = !explore).collect { event -> when (event) {
+            try { collectSearchPage(generation) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (generation == searchGeneration) {
+                    activeSearchPageOffset?.let { nextSearchSourceOffset = it }
+                    _canLoadMoreResults.value = nextSearchSourceOffset < orderedSearchSourceIds.size && alternateSearchResults.size < maxSearchResults
+                    searchError()
+                }
+            } finally {
+                if (generation == searchGeneration) {
+                    activeSearchPageOffset = null
+                    _searching.value = false
+                    _loadingMoreResults.value = false
+                }
+            }
+        }
+    }
+
+    fun loadMoreSearchResults() {
+        if (!_canLoadMoreResults.value || _searching.value || _loadingMoreResults.value) return
+        val generation = searchGeneration
+        _loadingMoreResults.value = true
+        searchJob = viewModelScope.launch {
+            try { collectSearchPage(generation) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                if (generation == searchGeneration) {
+                    activeSearchPageOffset?.let { nextSearchSourceOffset = it }
+                    _canLoadMoreResults.value = nextSearchSourceOffset < orderedSearchSourceIds.size && alternateSearchResults.size < maxSearchResults
+                    searchError()
+                }
+            } finally {
+                if (generation == searchGeneration) {
+                    activeSearchPageOffset = null
+                    _loadingMoreResults.value = false
+                }
+            }
+        }
+    }
+
+    /** Keeps the demo source first while choosing a fresh, stable order for each search session. */
+    private fun randomizeSearchSources(): List<String> {
+        val pinned = graph.sources.filter { it.id == "demo" }
+        val live = graph.sources.filterNot { it.id == "demo" }.shuffled().toMutableList()
+        if (live.size > 1 && live.first().id == previousSearchFirstSourceId) {
+            val replacementIndex = kotlin.random.Random.nextInt(1, live.size)
+            val first = live[0]
+            live[0] = live[replacementIndex]
+            live[replacementIndex] = first
+        }
+        previousSearchFirstSourceId = live.firstOrNull()?.id
+        return (pinned + live).map { it.id }
+    }
+
+    private suspend fun collectSearchPage(generation: Int) {
+        if (generation != searchGeneration) return
+        val offset = nextSearchSourceOffset
+        val limit = minOf(searchSourceBatchSize, orderedSearchSourceIds.size - offset)
+        if (limit <= 0) {
+            _canLoadMoreResults.value = false
+            if (_results.value.isNotEmpty()) _searchOutcome.value = SearchOutcome.COMPLETE
+            return
+        }
+        activeSearchPageOffset = offset
+        nextSearchSourceOffset = offset + limit
+        val livePageSourceIds = orderedSearchSourceIds.drop(offset).take(limit).filter { it != "demo" }
+        try {
+            graph.search.searchPage(
+                raw = activeSearchTerm,
+                sourceOffset = offset,
+                sourceLimit = limit,
+                maxCandidates = pageCandidateLimit,
+                lyricsOnly = lyricsSearch,
+                perSourceTimeoutMs = perSourceSearchTimeoutMs,
+                pageTimeoutMs = searchPageTimeoutMs,
+                orderedSourceIds = orderedSearchSourceIds,
+            ).collect { event ->
+                if (generation != searchGeneration) return@collect
+                when (event) {
                     is SearchEvent.Candidate -> {
-                        candidates[event.track.provisionalId] = event.track
-                        alternateSearchResults = candidates.values.toList()
-                        _results.value = SearchResultGrouping.collapse(alternateSearchResults, playableIds)
-                        _scores.update { it + (event.track.provisionalId to event.score) }
-                    }
-                    is SearchEvent.Playable -> {
-                        graph.requests[event.audio.url] = event.audio
-                        candidates[event.audio.track.provisionalId] = event.audio.track
-                        playableIds += event.audio.track.provisionalId
-                        alternateSearchResults = candidates.values.toList()
-                        _results.value = SearchResultGrouping.collapse(alternateSearchResults, playableIds)
-                    }
-                    is SearchEvent.SourceFailed -> failedSources.add(event.id)
-                    is SearchEvent.Finished -> {
-                        val liveSources = graph.sources.filter { it.id != "demo" }
-                        _searchOutcome.value = when {
-                            _results.value.isNotEmpty() -> SearchOutcome.COMPLETE
-                            liveSources.isNotEmpty() && liveSources.all { it.id in failedSources } -> SearchOutcome.FAILED
-                            else -> SearchOutcome.EMPTY
+                        if (seenSearchResultIds.add(event.track.provisionalId) && alternateSearchResults.size < maxSearchResults) {
+                            alternateSearchResults = alternateSearchResults + event.track
+                            _scores.update { it + (event.track.provisionalId to event.score) }
+                            _results.value = SearchResultGrouping.collapse(alternateSearchResults)
                         }
                     }
+                    is SearchEvent.SourceFailed -> failedSearchSources.add(event.id)
                     else -> Unit
-                } }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (generation == searchGeneration) searchError() }
-            finally { if (generation == searchGeneration) _searching.value = false }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            if (generation == searchGeneration) nextSearchSourceOffset = offset
+            throw e
+        } finally {
+            if (generation == searchGeneration) activeSearchPageOffset = null
+        }
+        if (generation != searchGeneration) return
+        _canLoadMoreResults.value = nextSearchSourceOffset < orderedSearchSourceIds.size && alternateSearchResults.size < maxSearchResults
+        _searchOutcome.value = when {
+            _results.value.isNotEmpty() -> SearchOutcome.COMPLETE
+            livePageSourceIds.isNotEmpty() && livePageSourceIds.all { it in failedSearchSources } -> SearchOutcome.FAILED
+            else -> SearchOutcome.EMPTY
         }
     }
 
@@ -270,41 +382,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         _lyricsMode.value = true
         _hasSearched.value = true
         graph.history.searched(_searchQuery.value, lyrics = true)
-        val generation = ++searchGeneration
-        searchJob?.cancel(); _results.value = emptyList(); _scores.value = emptyMap()
-        alternateSearchResults = emptyList()
-        _searching.value = true
-        _searchOutcome.value = SearchOutcome.SEARCHING
-        searchJob = viewModelScope.launch {
-            try {
-            val gate = Semaphore(3)
-            val candidates = linkedMapOf<String, TrackCandidate>()
-            val liveSources = graph.sources.filter { it.id != "demo" }
-            val failedSources = mutableSetOf<String>()
-            val workers = liveSources.map { source ->
-                launch {
-                    gate.withPermit {
-                        val found = try { (source as? HtmlMusicSource)?.searchByLyrics(term) }
-                            catch (e: CancellationException) { throw e }
-                            catch (e: Exception) { failedSources.add(source.id); null }
-                        if (!found.isNullOrEmpty()) {
-                            found.forEach { candidates[it.provisionalId] = it }
-                            alternateSearchResults = candidates.values.toList()
-                            _results.value = SearchResultGrouping.collapse(alternateSearchResults)
-                        }
-                    }
-                }
-            }
-            workers.joinAll()
-            _searchOutcome.value = when {
-                _results.value.isNotEmpty() -> SearchOutcome.COMPLETE
-                liveSources.isNotEmpty() && liveSources.all { it.id in failedSources } -> SearchOutcome.FAILED
-                else -> SearchOutcome.EMPTY
-            }
-            } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { if (generation == searchGeneration) searchError() }
-            finally { if (generation == searchGeneration) _searching.value = false }
-        }
+        startPagedSearch(term, lyricsOnly = true)
     }
 
     private suspend fun audio(candidate: TrackCandidate): ResolvedAudio {
@@ -400,7 +478,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private fun item(candidate: TrackCandidate, resolved: ResolvedAudio) =
         MediaItem.Builder().setMediaId(candidate.provisionalId).setUri(resolved.url)
             .setMediaMetadata(MediaMetadata.Builder().setTitle(PersianText.cleanDisplayTitle(candidate.title))
-                .setArtist(candidate.artist).setArtworkUri(candidate.coverUrl?.let(Uri::parse)).build())
+                .setArtist(artistNameForDisplay(candidate.artist)).setArtworkUri(candidate.coverUrl?.let(Uri::parse)).build())
             .build()
 
     fun togglePlayPause() { controller?.let { if (it.isPlaying) it.pause() else { if (it.playbackState == Player.STATE_ENDED) it.seekTo(0); it.play() } } }

@@ -25,6 +25,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
+import ir.musika.app.artistNameForDisplay
 import ir.musika.engine.TrackCandidate
 
 @Composable
@@ -83,7 +84,9 @@ fun HomeScreen(vm: MainViewModel, onSearch: (String) -> Unit, onLibrary: (Int) -
                         Column(Modifier.width(138.dp).clickable { vm.play(track) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             TrackCover(track.coverUrl, 138.dp)
                             Text(displayTitle(track.title), maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                            Text(track.artist, color = TextSecondary, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            artistNameForDisplay(track.artist)?.let { artist ->
+                                Text(artist, color = TextSecondary, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            }
                         }
                     }
                 }

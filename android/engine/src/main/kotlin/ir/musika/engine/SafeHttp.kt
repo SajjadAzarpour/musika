@@ -68,8 +68,8 @@ class SafeHttp(val scope: NetworkScope) {
         .dns(if (scope.allowLoopbackHttp) Dns.SYSTEM else PublicDns)
         .cookieJar(MemoryCookies())
         .followRedirects(false).followSslRedirects(false)
-        .connectTimeout(6, TimeUnit.SECONDS).readTimeout(8, TimeUnit.SECONDS)
-        .callTimeout(12, TimeUnit.SECONDS)
+        .connectTimeout(6, TimeUnit.SECONDS).readTimeout(9, TimeUnit.SECONDS)
+        .callTimeout(13, TimeUnit.SECONDS)
         .addInterceptor { chain -> scope.requireAllowed(chain.request().url.toString(), media = true); chain.proceed(chain.request()) }
         .build()
 

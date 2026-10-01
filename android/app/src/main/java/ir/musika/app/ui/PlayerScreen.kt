@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
+import ir.musika.app.artistNameForDisplay
 import ir.musika.engine.SearchResultGrouping
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,14 +66,16 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
             Spacer(Modifier.height(24.dp))
             TrackCover(player.coverUrl, artSize)
             Spacer(Modifier.height(12.dp))
-            PlayerVisualizer(vm.graph.visualizer, candidate.provisionalId,
+            PlayerVisualizer(candidate.provisionalId,
                 active = player.isPlaying && !busy && !showMenu && !showQueue && !showLyrics,
-                modifier = Modifier.width(artSize).height(48.dp))
+                modifier = Modifier.width(artSize).height(64.dp))
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(displayTitle(candidate.title), style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text(candidate.artist.ifBlank { "هنرمند نامشخص" }, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    artistNameForDisplay(candidate.artist)?.let { artist ->
+                        Text(artist, color = TextSecondary, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                    }
                 }
                 FavoriteIconButton(favorite, { vm.favorite(entity?.candidate() ?: candidate) })
             }

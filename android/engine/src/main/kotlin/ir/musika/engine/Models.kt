@@ -30,6 +30,9 @@ interface MusicSource {
     suspend fun search(query: String): List<TrackCandidate>
     suspend fun resolve(candidate: TrackCandidate): List<ResolvedAudio>
 }
+interface LyricsSearchSource {
+    suspend fun searchByLyrics(phrase: String, candidatesToCheck: Int = 3): List<TrackCandidate>
+}
 fun sha256(text: String): String = java.security.MessageDigest.getInstance("SHA-256")
     .digest(text.toByteArray(Charsets.UTF_8)).joinToString("") { "%02x".format(it) }
 sealed interface SearchEvent {

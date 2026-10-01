@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
+import ir.musika.app.artistNameForDisplay
 import ir.musika.engine.PersianText
 
 @Composable
@@ -147,7 +148,9 @@ fun TrackRow(
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(displayTitle(title), style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artist.ifBlank { "هنرمند نامشخص" }, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    artistNameForDisplay(artist)?.let { name ->
+                        Text(name, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
                 }
                 Surface(shape = CircleShape, color = Accent.copy(alpha = 0.12f)) {
                     IconButton(onClick = onPlay) { Icon(Icons.Rounded.PlayArrow, "پخش $title", tint = Accent) }

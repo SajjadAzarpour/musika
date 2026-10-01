@@ -26,6 +26,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
+import ir.musika.app.artistNameForDisplay
 import ir.musika.app.storage.CollectionEntity
 import ir.musika.app.storage.TrackEntity
 import ir.musika.engine.TrackCandidate
@@ -155,7 +156,9 @@ private fun PlaylistDetail(vm: MainViewModel, playlist: CollectionEntity, askNot
                                 TrackCover(t.coverUrl, 48.dp)
                                 Column(Modifier.weight(1f).padding(12.dp)) {
                                     Text(displayTitle(t.title), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(t.artist, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    artistNameForDisplay(t.artist)?.let { artist ->
+                                        Text(artist, color = TextSecondary, style = MaterialTheme.typography.bodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    }
                                 }
                                 IconButton(onClick = { vm.addToAlbum(playlist.id, t) }) { Icon(Icons.Rounded.AddCircleOutline, "افزودن آهنگ", tint = Accent) }
                             }

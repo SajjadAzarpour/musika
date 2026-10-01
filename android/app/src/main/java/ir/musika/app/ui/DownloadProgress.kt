@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import ir.musika.app.artistNameForDisplay
 import ir.musika.app.storage.DownloadEntity
 import java.util.Locale
 
@@ -77,7 +78,9 @@ fun DownloadProgressCard(title: String, artist: String, job: DownloadEntity?, pr
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text(displayTitle(title), style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                    if (artist.isNotBlank()) Text(artist, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1)
+                    artistNameForDisplay(artist)?.let { name ->
+                        Text(name, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1)
+                    }
                 }
                 if (onPlay != null) IconButton(onClick = onPlay) { Icon(Icons.Rounded.PlayArrow, "پخش", tint = Accent) }
                 if (onRetry != null) IconButton(onClick = onRetry, enabled = !preparing) { Icon(Icons.Rounded.Refresh, "تلاش دوباره", tint = Accent) }

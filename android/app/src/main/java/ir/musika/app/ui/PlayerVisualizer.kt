@@ -14,19 +14,18 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
-import ir.musika.app.playback.AudioVisualizerState
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.sin
 
-/** Only this canvas redraws at 30 fps; no player/list recomposition per frame. */
+/** Decorative bars are UI-only; this canvas redraws at 30 fps without reading playback PCM. */
 @Composable
-fun PlayerVisualizer(state: AudioVisualizerState, trackId: String, active: Boolean, modifier: Modifier = Modifier) {
+fun PlayerVisualizer(trackId: String, active: Boolean, modifier: Modifier = Modifier) {
     val owner = LocalLifecycleOwner.current
     var resumed by remember(owner) { mutableStateOf(owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) }
     var inViewport by remember { mutableStateOf(false) }
-    val rendered = remember(trackId) { FloatArray(AudioVisualizerState.BAR_COUNT) }
+    val rendered = remember(trackId) { FloatArray(32) }
     val frame = remember { mutableIntStateOf(0) }
     DisposableEffect(owner) {
         val observer = LifecycleEventObserver { _, _ ->
@@ -35,16 +34,12 @@ fun PlayerVisualizer(state: AudioVisualizerState, trackId: String, active: Boole
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }
     }
-    val capturing = active && resumed && inViewport
-    DisposableEffect(state, trackId, capturing) {
-        state.setEnabled(capturing)
-        onDispose { state.setEnabled(false) }
-    }
-    LaunchedEffect(capturing, resumed, trackId) {
+    val animating = active && resumed && inViewport
+    LaunchedEffect(animating, resumed, trackId) {
         if (!resumed) {
             rendered.fill(0f)
             frame.intValue++
-        } else if (capturing) {
+        } else if (animating) {
             while (isActive) { delay(33L); frame.intValue++ }
         } else {
             // Briefly settle into the idle line, then stop all animation work.
@@ -58,21 +53,33 @@ fun PlayerVisualizer(state: AudioVisualizerState, trackId: String, active: Boole
         inViewport = bounds.width > 0f && bounds.height > 0f
     }.clearAndSetSemantics {}) {
         frame.intValue // Read in the draw phase, never in the parent composition.
-        val levels = state.levels
         val step = size.width / rendered.size
-        val stroke = (step * 0.45f).coerceAtMost(4.dp.toPx())
+        val stroke = (step * 0.48f).coerceAtMost(4.5.dp.toPx())
         val center = size.height / 2f
-        val brush = Brush.verticalGradient(listOf(Accent.copy(alpha = 0.4f), Color(0xFF9FFFC1), Accent, Accent.copy(alpha = 0.3f)))
+        val spectrum = Brush.horizontalGradient(
+            colors = listOf(
+                Color(0xFF66D6A2), Color(0xFF69D2C2), Color(0xFF6DC6E2),
+                Color(0xFF91B7E5), Color(0xFFB3A8DF), Color(0xFFD2A1CE),
+                Color(0xFFD9A9B8), Color(0xFF66D6A2),
+            ),
+            startX = 0f,
+            endX = size.width,
+        )
+        val phase = frame.intValue * 0.11f
         for (bar in rendered.indices) {
-            val target = if (capturing) levels[bar] else 0f
+            val wave = (sin(phase + bar * 0.63f) + 0.55f * sin(phase * 0.73f - bar * 0.39f) +
+                0.3f * sin(phase * 0.47f + bar * 1.21f)) / 1.85f
+            val target = if (animating) (0.12f + (wave + 1f) * 0.38f).coerceIn(0.08f, 0.9f) else 0f
             rendered[bar] += (target - rendered[bar]) * if (target > rendered[bar]) 0.48f else 0.24f
             val arch = 0.6f + 0.4f * sin(PI * (bar + 0.5) / rendered.size).toFloat()
             val height = 2.dp.toPx() + rendered[bar] * arch * (size.height - 6.dp.toPx()).coerceAtLeast(0f)
             val x = step * (bar + 0.5f)
             val top = Offset(x, center - height / 2f)
             val bottom = Offset(x, center + height / 2f)
-            if (rendered[bar] > 0.05f) drawLine(Accent.copy(alpha = 0.09f), top, bottom, stroke * 2.7f, StrokeCap.Round)
-            drawLine(brush, top, bottom, stroke, StrokeCap.Round, alpha = 0.35f + rendered[bar] * 0.65f)
+            if (rendered[bar] > 0.05f) {
+                drawLine(spectrum, top, bottom, stroke * 2.5f, StrokeCap.Round, alpha = 0.07f + rendered[bar] * 0.07f)
+            }
+            drawLine(spectrum, top, bottom, stroke, StrokeCap.Round, alpha = 0.46f + rendered[bar] * 0.34f)
         }
     }
 }
