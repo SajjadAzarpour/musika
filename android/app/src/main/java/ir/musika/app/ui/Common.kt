@@ -1,50 +1,121 @@
 package ir.musika.app.ui
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.MusicNote
+import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import ir.musika.engine.PersianText
 
 @Composable
 fun DemoBadge() {
-    Surface(shape = RoundedCornerShape(8.dp), color = Warning.copy(alpha = 0.16f)) {
-        Text("نمونهٔ محلی", Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-            style = MaterialTheme.typography.labelSmall, color = Warning)
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = Warning.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, Warning.copy(alpha = 0.22f)),
+    ) {
+        Row(
+            Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Box(Modifier.size(6.dp).background(Warning, CircleShape))
+            Text("نمونهٔ محلی", style = MaterialTheme.typography.labelSmall, color = Warning)
+        }
     }
 }
 
 @Composable
 fun ArtworkPlaceholder(size: Dp = 48.dp) {
     Box(
-        Modifier.size(size).background(Accent.copy(alpha = 0.12f), RoundedCornerShape(12.dp)),
+        Modifier.size(size)
+            .clip(ArtworkShape)
+            .background(Brush.linearGradient(listOf(AccentDeep, SurfaceHighlight))),
         contentAlignment = Alignment.Center,
-    ) { Icon(Icons.Rounded.MusicNote, null, tint = Accent) }
+    ) {
+        Box(
+            Modifier.align(Alignment.TopEnd).size(size * 0.72f)
+                .offset(x = size * 0.18f, y = -size * 0.22f)
+                .background(Accent.copy(alpha = 0.12f), CircleShape),
+        )
+        Icon(Icons.Rounded.MusicNote, null, tint = Accent, modifier = Modifier.size(size * 0.46f))
+    }
 }
 
 /** Cover art when the source page provides one; neutral placeholder otherwise. */
 @Composable
 fun TrackCover(coverUrl: String?, size: Dp) {
     if (coverUrl.isNullOrBlank()) { ArtworkPlaceholder(size); return }
+    val context = LocalContext.current
+    val imageRequest = remember(coverUrl, context) {
+        ImageRequest.Builder(context).data(coverUrl).crossfade(180).build()
+    }
     AsyncImage(
-        model = coverUrl, contentDescription = null,
-        modifier = Modifier.size(size).clip(RoundedCornerShape(12.dp)),
+        model = imageRequest, contentDescription = null,
+        modifier = Modifier.size(size).clip(ArtworkShape),
         contentScale = ContentScale.Crop,
     )
+}
+
+@Composable
+fun PlaybackIcon(
+    isPlaying: Boolean,
+    contentDescription: String,
+    modifier: Modifier = Modifier,
+    tint: androidx.compose.ui.graphics.Color = Accent,
+) {
+    Crossfade(targetState = isPlaying, animationSpec = tween(140), label = "playback-icon") { playing ->
+        Icon(
+            if (playing) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+            contentDescription = contentDescription,
+            modifier = modifier,
+            tint = tint,
+        )
+    }
+}
+
+@Composable
+fun FavoriteIconButton(favorite: Boolean, onClick: () -> Unit, contentDescription: String? = null) {
+    val tint by animateColorAsState(
+        targetValue = if (favorite) Danger else TextMuted,
+        animationSpec = tween(180),
+        label = "favorite-tint",
+    )
+    IconButton(onClick = onClick) {
+        Crossfade(targetState = favorite, animationSpec = tween(130), label = "favorite-icon") { selected ->
+            Icon(
+                if (selected) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                contentDescription = contentDescription
+                    ?: if (selected) "حذف از علاقه‌مندی" else "افزودن به علاقه‌مندی",
+                tint = tint,
+            )
+        }
+    }
 }
 
 @Composable
@@ -57,25 +128,27 @@ fun TrackRow(
     onFavorite: () -> Unit,
     extra: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
-        Column(Modifier.fillMaxWidth().padding(16.dp)) {
+    Card(
+        modifier = Modifier.fillMaxWidth().animateContentSize(tween(180)),
+        shape = CardShape,
+        border = BorderStroke(1.dp, Border.copy(alpha = 0.55f)),
+        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TrackCover(coverUrl, 48.dp)
-                Spacer(Modifier.width(12.dp))
+                TrackCover(coverUrl, 56.dp)
+                Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f)) {
                     Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text(artist.ifBlank { "هنرمند نامشخص" }, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Text(artist.ifBlank { "هنرمند نامشخص" }, style = MaterialTheme.typography.bodySmall, color = TextSecondary, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-                IconButton(onClick = onPlay) { Icon(Icons.Rounded.PlayArrow, "پخش $title", tint = Accent) }
+                Surface(shape = CircleShape, color = Accent.copy(alpha = 0.12f)) {
+                    IconButton(onClick = onPlay) { Icon(Icons.Rounded.PlayArrow, "پخش $title", tint = Accent) }
+                }
             }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                IconButton(onClick = onFavorite) {
-                    Icon(
-                        if (favorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        if (favorite) "حذف از علاقه‌مندی" else "افزودن به علاقه‌مندی",
-                        tint = if (favorite) Danger else TextSecondary,
-                    )
-                }
+            Spacer(Modifier.height(4.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                FavoriteIconButton(favorite, onFavorite)
                 extra?.invoke(this)
             }
         }
@@ -87,6 +160,8 @@ fun displayTitle(raw: String): String = PersianText.cleanDisplayTitle(raw)
 @Composable
 fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Box(Modifier.width(3.dp).height(22.dp).background(Accent, RoundedCornerShape(50)))
+        Spacer(Modifier.width(10.dp))
         Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
         action?.invoke()
     }
@@ -94,8 +169,20 @@ fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {
 
 @Composable
 fun EmptyState(text: String) {
-    Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
-        Text(text, Modifier.fillMaxWidth().padding(24.dp), color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = CardShape,
+        border = BorderStroke(1.dp, Border.copy(alpha = 0.55f)),
+        colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+    ) {
+        Row(
+            Modifier.fillMaxWidth().padding(20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            ArtworkPlaceholder(48.dp)
+            Text(text, color = TextSecondary, style = MaterialTheme.typography.bodyMedium)
+        }
     }
 }
 
@@ -110,9 +197,18 @@ fun DownloadChip(state: String) {
         "CANCELLED" -> "لغوشده"
         else -> state
     }
-    Surface(shape = RoundedCornerShape(8.dp), color = if (state == "COMPLETED") Accent.copy(alpha = 0.14f) else SurfaceElevated) {
+    val stateColor = when (state) {
+        "COMPLETED", "RUNNING" -> Accent
+        "FAILED", "INTERRUPTED" -> Danger
+        else -> TextSecondary
+    }
+    Surface(
+        shape = RoundedCornerShape(50),
+        color = stateColor.copy(alpha = 0.12f),
+        border = BorderStroke(1.dp, stateColor.copy(alpha = 0.18f)),
+    ) {
         Text(label, Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             style = MaterialTheme.typography.labelSmall,
-            color = if (state == "COMPLETED") Accent else TextSecondary)
+            color = stateColor)
     }
 }

@@ -35,7 +35,9 @@ fun hostVariants(host: String): Set<String> {
 }
 
 class AppGraph(app: Application) {
-    val db = Room.databaseBuilder(app, MusikaDatabase::class.java, "musika.db").build()
+    val db = Room.databaseBuilder(app, MusikaDatabase::class.java, "musika.db")
+        .addMigrations(MIGRATION_1_2)
+        .build()
     val library = LibraryRepository(db)
     val downloads = DownloadRepository(db)
     /** Real store billing is still unconfigured; debug builds get a clearly

@@ -11,20 +11,24 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 // ui/design_tokens.json — dark navy + teal identity of موزیکا.
-val Background = Color(0xFF091221)
-val SurfaceColor = Color(0xFF132235)
-val SurfaceElevated = Color(0xFF1B2D43)
-val Accent = Color(0xFF43E6C5)
+val Background = Color(0xFF08111F)
+val SurfaceColor = Color(0xFF111E2F)
+val SurfaceElevated = Color(0xFF192A40)
+val SurfaceHighlight = Color(0xFF20354D)
+val Accent = Color(0xFF4BE2C1)
+val AccentDeep = Color(0xFF123B39)
 val OnAccent = Color(0xFF062720)
-val TextPrimary = Color(0xFFEDF4FA)
-val TextSecondary = Color(0xFFA3B2C6)
-val Border = Color(0xFF24374C)
+val TextPrimary = Color(0xFFF1F6FA)
+val TextSecondary = Color(0xFFA8B7C9)
+val TextMuted = Color(0xFF7F91A8)
+val Border = Color(0xFF293D53)
 val Warning = Color(0xFFF2C47B)
-val Danger = Color(0xFFE57373)
+val Danger = Color(0xFFFF808C)
 
-val CardShape = RoundedCornerShape(20.dp)
-val ButtonShape = RoundedCornerShape(16.dp)
-val InputShape = RoundedCornerShape(16.dp)
+val CardShape = RoundedCornerShape(24.dp)
+val ButtonShape = RoundedCornerShape(18.dp)
+val InputShape = RoundedCornerShape(18.dp)
+val ArtworkShape = RoundedCornerShape(16.dp)
 
 fun persianNumber(value: Int): String {
     val digits = "۰۱۲۳۴۵۶۷۸۹"
@@ -40,13 +44,21 @@ fun MusikaTheme(content: @Composable () -> Unit) {
         colorScheme = darkColorScheme(
             primary = Accent,
             onPrimary = OnAccent,
+            secondary = Accent,
+            onSecondary = OnAccent,
+            secondaryContainer = AccentDeep,
+            onSecondaryContainer = Accent,
+            tertiary = Warning,
+            onTertiary = Background,
             background = Background,
             surface = SurfaceColor,
             surfaceVariant = SurfaceElevated,
+            surfaceTint = Accent,
             onBackground = TextPrimary,
             onSurface = TextPrimary,
             onSurfaceVariant = TextSecondary,
             outline = Border,
+            outlineVariant = Border.copy(alpha = 0.72f),
             error = Danger,
         ),
         typography = MaterialTheme.typography.copy(

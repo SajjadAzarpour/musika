@@ -1,19 +1,23 @@
 {
   "colors": {
-    "background": "#091221",
-    "surface": "#132235",
-    "surfaceElevated": "#1B2D43",
-    "primary": "#43E6C5",
+    "background": "#08111F",
+    "surface": "#111E2F",
+    "surfaceElevated": "#192A40",
+    "surfaceHighlight": "#20354D",
+    "primary": "#4BE2C1",
     "onPrimary": "#062720",
-    "text": "#EDF4FA",
-    "textSecondary": "#A3B2C6",
-    "border": "#24374C",
-    "warning": "#F2C47B"
+    "accentDeep": "#123B39",
+    "text": "#F1F6FA",
+    "textSecondary": "#A8B7C9",
+    "textMuted": "#7F91A8",
+    "border": "#293D53",
+    "warning": "#F2C47B",
+    "danger": "#FF808C"
   },
   "radius": {
-    "card": 20,
-    "button": 16,
-    "input": 16,
+    "card": 24,
+    "button": 18,
+    "input": 18,
     "artwork": 16
   },
   "spacing": [
@@ -32,5 +36,10 @@
   },
   "touchTargetMinDp": 48,
   "direction": "rtl",
-  "font": "System Persian-compatible sans; no font binaries bundled"
+  "font": "System Persian-compatible sans; no font binaries bundled",
+  "motion": {
+    "microInteractionMs": 140,
+    "layoutTransitionMs": 180,
+    "continuousAnimations": false
+  }
 }

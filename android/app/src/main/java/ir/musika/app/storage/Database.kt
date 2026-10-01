@@ -1,13 +1,16 @@
 package ir.musika.app.storage
 
 import androidx.room.*
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 import ir.musika.engine.*
 
 @Entity(tableName = "tracks")
 data class TrackEntity(@PrimaryKey val id: String, val sourceId: String, val pageUrl: String,
     val title: String, val artist: String, val variant: String = "UNKNOWN", val favorite: Boolean = false,
-    val localPath: String? = null, val addedAt: Long = System.currentTimeMillis()) {
+    val localPath: String? = null, val addedAt: Long = System.currentTimeMillis(),
+    @ColumnInfo(defaultValue = "1") val inLibrary: Boolean = true) {
     fun candidate() = TrackCandidate(sourceId, pageUrl, title, artist, Variant.valueOf(variant))
     companion object { fun from(c: TrackCandidate) = TrackEntity(c.provisionalId, c.sourceId, c.pageUrl, c.title, c.artist, c.variant.name) }
 }
@@ -26,12 +29,14 @@ data class DownloadEntity(@PrimaryKey val id: String, val trackId: String, val s
 @Dao
 interface MusicDao {
     @Query("SELECT * FROM tracks ORDER BY addedAt DESC") fun observeTracks(): Flow<List<TrackEntity>>
+    @Query("SELECT * FROM tracks WHERE inLibrary=1 ORDER BY addedAt DESC") fun observeLibraryTracks(): Flow<List<TrackEntity>>
     @Query("SELECT * FROM collections ORDER BY title") fun observeCollections(): Flow<List<CollectionEntity>>
     @Query("SELECT * FROM downloads ORDER BY createdAt DESC") fun observeDownloads(): Flow<List<DownloadEntity>>
     @Query("SELECT * FROM tracks WHERE id=:id") suspend fun track(id: String): TrackEntity?
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun insertTrack(track: TrackEntity)
     @Query("UPDATE tracks SET favorite=NOT favorite WHERE id=:id") suspend fun toggleFavorite(id: String)
     @Query("UPDATE tracks SET localPath=:path WHERE id=:id") suspend fun setLocalPath(id: String,path: String)
+    @Query("UPDATE tracks SET inLibrary=0 WHERE id=:id") suspend fun removeFromLibrary(id: String)
     @Insert suspend fun addCollection(collection: CollectionEntity)
     @Insert(onConflict=OnConflictStrategy.IGNORE) suspend fun addToCollection(row: CollectionTrack)
     @Query("SELECT COALESCE(MAX(position),-1)+1 FROM collection_tracks WHERE collectionId=:collectionId") suspend fun nextPosition(collectionId: String): Int
@@ -50,14 +55,21 @@ interface MusicDao {
     @Query("UPDATE downloads SET state=:state,error=:error,path=:path WHERE id=:id") suspend fun updateDownload(id: String,state: String,error: String?=null,path: String?=null)
     @Query("UPDATE downloads SET state='INTERRUPTED',error='Process was stopped; tap retry' WHERE state IN ('QUEUED','RUNNING')") suspend fun markInterrupted()
 }
-@Database(entities=[TrackEntity::class,CollectionEntity::class,CollectionTrack::class,Acquisition::class,DownloadEntity::class],version=1,exportSchema=true)
+@Database(entities=[TrackEntity::class,CollectionEntity::class,CollectionTrack::class,Acquisition::class,DownloadEntity::class],version=2,exportSchema=true)
 abstract class MusikaDatabase : RoomDatabase() { abstract fun music(): MusicDao }
+
+val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE tracks ADD COLUMN inLibrary INTEGER NOT NULL DEFAULT 1")
+    }
+}
 
 class LibraryRepository(private val db: MusikaDatabase) {
     val dao = db.music()
     suspend fun save(candidate: TrackCandidate): TrackEntity {
         val value=TrackEntity.from(candidate); dao.insertTrack(value); return dao.track(value.id)!!
     }
+    suspend fun removeFromLibrary(trackId: String) = dao.removeFromLibrary(trackId)
     suspend fun favorite(candidate: TrackCandidate) = db.withTransaction { val track=save(candidate); dao.toggleFavorite(track.id) }
     suspend fun newAlbum(title: String): String {
         require(title.trim().length in 1..80)

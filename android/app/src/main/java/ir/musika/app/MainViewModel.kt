@@ -34,6 +34,7 @@ data class PlayerUiState(
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val graph = (app as MusikaApplication).graph
     val tracks = graph.db.music().observeTracks()
+    val libraryTracks = graph.db.music().observeLibraryTracks()
     val collections = graph.db.music().observeCollections()
     val freeUsed = graph.db.music().observeFreeUsed()
     val downloads = graph.db.music().observeDownloads()
@@ -59,6 +60,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     private var searchJob: Job? = null
     private var controller: MediaController? = null
+    private var endedTrackId: String? = null
     private val controllerFuture = MediaController.Builder(
         app, SessionToken(app, ComponentName(app, ir.musika.app.playback.PlaybackService::class.java))
     ).buildAsync()
@@ -70,6 +72,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                     c.addListener(object : Player.Listener {
                         override fun onIsPlayingChanged(isPlaying: Boolean) {
                             _player.update { it.copy(isPlaying = isPlaying) }
+                        }
+
+                        override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                            endedTrackId = null
+                        }
+
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            if (playbackState == Player.STATE_ENDED) {
+                                val endedId = c.currentMediaItem?.mediaId ?: return
+                                if (endedTrackId != endedId) {
+                                    endedTrackId = endedId
+                                    next()
+                                }
+                            }
                         }
                     })
                 }
@@ -167,6 +183,18 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun play(candidate: TrackCandidate) = playAll(listOf(candidate), 0)
 
+    /** Plays every track in an album in order, or in one pre-shuffled order. */
+    fun playAlbum(albumId: String, shuffle: Boolean) = action {
+        val albumQueue = graph.library.collectionTracksOnce(albumId).map { it.candidate() }
+        if (albumQueue.isEmpty()) {
+            _message.value = "این آلبوم هنوز آهنگی ندارد"
+            return@action
+        }
+        val queue = if (shuffle) albumQueue.shuffled() else albumQueue
+        _player.update { it.copy(shuffle = false, repeatAll = false) }
+        playAllInternal(queue, 0)
+    }
+
     /** Starts playback; the mini-player appears and the full player opens on demand. */
     fun playAll(queue: List<TrackCandidate>, index: Int) = action {
         require(queue.isNotEmpty()); require(index in queue.indices)
@@ -205,6 +233,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private suspend fun playAllInternal(queue: List<TrackCandidate>, index: Int) {
         val resolved = audio(queue[index]); graph.requests[resolved.url] = resolved
         val control = controller ?: error("PLAYER_CONNECTING")
+        endedTrackId = null
         control.setMediaItem(item(queue[index], resolved)); control.prepare(); control.play()
         val playbackTrack = if (resolved.track.coverUrl != null) resolved.track else queue[index]
         _player.update {
@@ -237,6 +266,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun favorite(candidate: TrackCandidate) = action {
         graph.library.favorite(candidate); _message.value = "علاقه‌مندی به‌روز شد"
+    }
+
+    fun removeFromLibrary(trackId: String) = action {
+        graph.library.removeFromLibrary(trackId)
+        _message.value = "آهنگ از فهرست آهنگ‌ها برداشته شد"
     }
 
     fun newAlbum(title: String) = action {

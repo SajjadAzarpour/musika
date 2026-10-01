@@ -1,17 +1,18 @@
 package ir.musika.app.ui
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Repeat
 import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
@@ -22,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -44,7 +46,7 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
 
     Box(
         Modifier.fillMaxSize().background(
-            Brush.verticalGradient(listOf(SurfaceElevated, Background))
+            Brush.verticalGradient(listOf(Color(0xFF21384F), SurfaceElevated, Background))
         ),
     ) {
         Column(
@@ -52,23 +54,37 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = vm::closePlayer) { Icon(Icons.Rounded.KeyboardArrowDown, "بستن پخش‌کننده", tint = TextPrimary) }
+                Surface(
+                    shape = CircleShape,
+                    color = TextPrimary.copy(alpha = 0.08f),
+                    border = BorderStroke(1.dp, TextPrimary.copy(alpha = 0.08f)),
+                ) {
+                    IconButton(onClick = vm::closePlayer) {
+                        Icon(Icons.Rounded.KeyboardArrowDown, "بستن پخش‌کننده", tint = TextPrimary)
+                    }
+                }
                 Spacer(Modifier.weight(1f))
                 if (candidate.sourceId == "demo") DemoBadge()
             }
+            Text("در حال پخش", style = MaterialTheme.typography.labelSmall, color = TextSecondary)
             Spacer(Modifier.weight(0.8f))
-            if (player.coverUrl != null) {
-                AsyncImage(
-                    model = player.coverUrl, contentDescription = "کاور آهنگ",
-                    modifier = Modifier.size(240.dp).clip(CircleShape),
-                    contentScale = ContentScale.Crop,
-                )
-            } else {
-                Box(
-                    Modifier.size(240.dp).background(Accent.copy(alpha = 0.12f), CircleShape),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Icon(Icons.Rounded.MusicNote, null, tint = Accent, modifier = Modifier.size(96.dp))
+            Box(
+                Modifier.size(252.dp).border(1.dp, Accent.copy(alpha = 0.24f), CircleShape).padding(8.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (player.coverUrl != null) {
+                    AsyncImage(
+                        model = player.coverUrl, contentDescription = "کاور آهنگ",
+                        modifier = Modifier.fillMaxSize().clip(CircleShape),
+                        contentScale = ContentScale.Crop,
+                    )
+                } else {
+                    Box(
+                        Modifier.fillMaxSize().background(Brush.linearGradient(listOf(AccentDeep, SurfaceElevated)), CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(Icons.Rounded.MusicNote, null, tint = Accent, modifier = Modifier.size(96.dp))
+                    }
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -102,7 +118,7 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
                     modifier = Modifier.size(72.dp),
                     colors = IconButtonDefaults.filledIconButtonColors(containerColor = Accent, contentColor = OnAccent),
                 ) {
-                    Icon(if (player.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, "پخش یا مکث", modifier = Modifier.size(40.dp))
+                    PlaybackIcon(player.isPlaying, "پخش یا مکث", Modifier.size(40.dp), tint = OnAccent)
                 }
                 IconButton(onClick = { vm.next() }) { Icon(Icons.Rounded.SkipNext, "بعدی", tint = TextPrimary) }
                 IconButton(onClick = vm::toggleRepeat) {
@@ -118,8 +134,15 @@ fun PlayerOverlay(vm: MainViewModel, askNotifications: () -> Unit) {
                 TextButton(onClick = { showLyrics = true; vm.fetchLyrics() }) { Text("متن آهنگ") }
             }
             if (player.queue.size > 1) {
-                Text("صف پخش: ${persianNumber(player.queueIndex + 1)} از ${persianNumber(player.queue.size)}",
-                    style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Surface(
+                    shape = RoundedCornerShape(50),
+                    color = TextPrimary.copy(alpha = 0.06f),
+                    border = BorderStroke(1.dp, Border.copy(alpha = 0.6f)),
+                ) {
+                    Text("صف پخش  •  ${persianNumber(player.queueIndex + 1)} از ${persianNumber(player.queue.size)}",
+                        Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                        style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                }
             }
             Spacer(Modifier.weight(1f))
         }

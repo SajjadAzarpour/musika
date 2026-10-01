@@ -3,10 +3,16 @@ package ir.musika.app.ui
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -41,18 +47,32 @@ fun LibraryScreen(vm: MainViewModel, askNotifications: () -> Unit) {
 @Composable
 private fun TracksSection(vm: MainViewModel, askNotifications: () -> Unit) {
     var onlyFavorites by remember { mutableStateOf(false) }
-    val tracks by vm.tracks.collectAsStateWithLifecycle(initialValue = emptyList())
+    var pendingRemoval by remember { mutableStateOf<TrackEntity?>(null) }
+    val tracks by vm.libraryTracks.collectAsStateWithLifecycle(initialValue = emptyList())
     val shown = if (onlyFavorites) tracks.filter { it.favorite } else tracks
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                FilterChip(selected = onlyFavorites, onClick = { onlyFavorites = !onlyFavorites },
-                    label = { Text("فقط علاقه‌مندی") })
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                SectionHeader("همهٔ آهنگ‌ها", action = {
+                    Surface(shape = RoundedCornerShape(50), color = SurfaceElevated) {
+                        Text(persianNumber(shown.size), Modifier.padding(horizontal = 11.dp, vertical = 6.dp),
+                            style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                    }
+                })
+                FilterChip(
+                    selected = onlyFavorites, onClick = { onlyFavorites = !onlyFavorites },
+                    label = { Text("فقط علاقه‌مندی") },
+                    colors = FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Accent.copy(alpha = 0.14f),
+                        selectedLabelColor = Accent,
+                        labelColor = TextSecondary,
+                    ),
+                )
             }
         }
         if (shown.isEmpty()) {
@@ -66,11 +86,41 @@ private fun TracksSection(vm: MainViewModel, askNotifications: () -> Unit) {
                 onPlay = { vm.play(track.candidate()) },
                 onFavorite = { vm.favorite(track.candidate()) },
                 extra = {
-                    TextButton(onClick = { askNotifications(); vm.download(track.candidate()) }) { Text("دانلود") }
-                    TextButton(onClick = { vm.share(track) }) { Text("اشتراک فایل") }
+                    IconButton(onClick = { pendingRemoval = track }) {
+                        Icon(Icons.Rounded.Delete, contentDescription = "حذف از فهرست آهنگ‌ها", tint = TextSecondary)
+                    }
+                    IconButton(onClick = { askNotifications(); vm.download(track.candidate()) }) {
+                        Icon(Icons.Rounded.Download, contentDescription = "دانلود", tint = Accent)
+                    }
+                    val canShare = track.localPath?.let { java.io.File(it).isFile } == true
+                    IconButton(onClick = { vm.share(track) }, enabled = canShare) {
+                        Icon(Icons.Rounded.Share, contentDescription = "اشتراک فایل",
+                            tint = if (canShare) Accent else TextSecondary)
+                    }
                 },
             )
         }
+    }
+
+    pendingRemoval?.let { track ->
+        AlertDialog(
+            onDismissRequest = { pendingRemoval = null },
+            title = { Text("حذف از فهرست آهنگ‌ها؟") },
+            text = {
+                Text("«${track.title}» از فهرست آهنگ‌ها برداشته شود؟ فایل دانلودشده و عضویت در آلبوم‌ها حفظ می‌شود.")
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    vm.removeFromLibrary(track.id)
+                    pendingRemoval = null
+                }) {
+                    Text("حذف از فهرست", color = Danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) { Text("انصراف") }
+            },
+        )
     }
 }
 
@@ -83,8 +133,8 @@ private fun AlbumsSection(vm: MainViewModel) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item {
             SectionHeader("آلبوم‌های من", action = {
@@ -99,13 +149,27 @@ private fun AlbumsSection(vm: MainViewModel) {
         items(albums, key = { it.id }) { album ->
             Card(
                 shape = CardShape,
+                border = BorderStroke(1.dp, Border.copy(alpha = 0.55f)),
                 colors = CardDefaults.cardColors(containerColor = SurfaceColor),
                 modifier = Modifier.fillMaxWidth(),
                 onClick = { openAlbum = album },
             ) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Text(album.title, style = MaterialTheme.typography.titleMedium)
-                    Text("آلبوم شخصی", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 12.dp, top = 10.dp, bottom = 10.dp, end = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    ArtworkPlaceholder(52.dp)
+                    Spacer(Modifier.width(12.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(album.title, style = MaterialTheme.typography.titleMedium)
+                        Text("آلبوم شخصی", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    }
+                    IconButton(onClick = { vm.playAlbum(album.id, shuffle = false) }) {
+                        Icon(Icons.Rounded.PlayArrow, contentDescription = "پخش آلبوم ${album.title}", tint = Accent)
+                    }
+                    IconButton(onClick = { vm.playAlbum(album.id, shuffle = true) }) {
+                        Icon(Icons.Rounded.Shuffle, contentDescription = "پخش درهم آلبوم ${album.title}", tint = Accent)
+                    }
                 }
             }
         }
@@ -187,8 +251,8 @@ private fun DownloadsSection(vm: MainViewModel, askNotifications: () -> Unit) {
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         item { SectionHeader("دانلودها") }
         if (jobs.isEmpty()) {
@@ -196,9 +260,13 @@ private fun DownloadsSection(vm: MainViewModel, askNotifications: () -> Unit) {
         }
         items(jobs, key = { it.id }) { job ->
             val track = tracks.firstOrNull { it.id == job.trackId }
-            Card(shape = CardShape, colors = CardDefaults.cardColors(containerColor = SurfaceColor)) {
+            Card(
+                shape = CardShape,
+                border = BorderStroke(1.dp, Border.copy(alpha = 0.55f)),
+                colors = CardDefaults.cardColors(containerColor = SurfaceColor),
+            ) {
                 Row(Modifier.fillMaxWidth().padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-                    ArtworkPlaceholder(size = 40.dp)
+                    ArtworkPlaceholder(size = 48.dp)
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
                         Text(track?.title ?: "آهنگ", style = MaterialTheme.typography.titleMedium, maxLines = 1)
@@ -206,6 +274,17 @@ private fun DownloadsSection(vm: MainViewModel, askNotifications: () -> Unit) {
                             DownloadChip(job.state)
                             job.error?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = TextSecondary) }
                         }
+                    }
+                    val canPlay = track?.localPath?.let { java.io.File(it).isFile } == true
+                    IconButton(
+                        onClick = { track?.let { vm.play(it.candidate()) } },
+                        enabled = canPlay,
+                    ) {
+                        Icon(
+                            Icons.Rounded.PlayArrow,
+                            contentDescription = "پخش ${track?.title ?: "آهنگ"}",
+                            tint = if (canPlay) Accent else TextSecondary,
+                        )
                     }
                     if (job.state in setOf("FAILED", "INTERRUPTED")) {
                         IconButton(onClick = { askNotifications(); vm.retryDownload(job) }) {
