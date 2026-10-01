@@ -47,9 +47,11 @@ class SearchCoordinator(
         perSourceTimeoutMs: Long = sourceTimeoutMs,
         pageTimeoutMs: Long = totalTimeoutMs,
         orderedSourceIds: List<String> = sources.map { it.id },
+        concurrencyOverride: Int = concurrency,
     ): Flow<SearchEvent> = channelFlow {
         require(sourceOffset >= 0 && sourceLimit > 0 && maxCandidates > 0)
         require(perSourceTimeoutMs > 0 && pageTimeoutMs > 0)
+        require(concurrencyOverride in 1..6)
         val query = PersianText.normalize(raw).take(240)
         val orderedSources = sourcesInOrder(orderedSourceIds)
         val pageSources = orderedSources.drop(sourceOffset).take(sourceLimit)
@@ -59,11 +61,11 @@ class SearchCoordinator(
         val emittedIds = ConcurrentHashMap.newKeySet<String>()
         val emittedCount = AtomicInteger()
         val found = AtomicBoolean(false)
-        val gate = Semaphore(concurrency)
+        val gate = Semaphore(concurrencyOverride)
         withTimeoutOrNull(pageTimeoutMs) {
             supervisorScope {
                 val workers = pageSources.mapIndexed { index, source -> launch {
-                    delay((index / concurrency) * staggerMs)
+                    delay((index / concurrencyOverride) * staggerMs)
                     gate.withPermit {
                         try {
                             val inTime = withTimeoutOrNull(perSourceTimeoutMs) {

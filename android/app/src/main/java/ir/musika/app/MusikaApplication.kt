@@ -2,6 +2,7 @@ package ir.musika.app
 
 import android.app.Application
 import androidx.room.Room
+import ir.musika.app.playback.PlaybackSpectrum
 import ir.musika.app.storage.*
 import ir.musika.app.billing.*
 import ir.musika.engine.*
@@ -84,8 +85,9 @@ fun hostVariants(host: String): Set<String> {
 }
 
 class AppGraph(app: Application) {
+    internal val playbackSpectrum = PlaybackSpectrum()
     val db = Room.databaseBuilder(app, MusikaDatabase::class.java, "musika.db")
-        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
+        .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
         .build()
     val history = ListeningHistory(app)
     val library = LibraryRepository(db)

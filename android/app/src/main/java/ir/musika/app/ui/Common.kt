@@ -25,16 +25,23 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import ir.musika.app.artistNameForDisplay
 import ir.musika.engine.PersianText
+import kotlin.math.PI
+import kotlin.math.sin
 
 @Composable
 fun DemoBadge() {
@@ -114,14 +121,21 @@ fun FavoriteIconButton(favorite: Boolean, onClick: () -> Unit, contentDescriptio
         animationSpec = tween(180),
         label = "favorite-tint",
     )
-    IconButton(onClick = onClick) {
-        Crossfade(targetState = favorite, animationSpec = tween(130), label = "favorite-icon") { selected ->
-            Icon(
-                if (selected) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                contentDescription = contentDescription
-                    ?: if (selected) "حذف از علاقه‌مندی" else "افزودن به علاقه‌مندی",
-                tint = tint,
-            )
+    val pulse = rememberSuccessPulse(favorite)
+    Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+        val sparkle = ParticleAccent(pulse, Modifier.matchParentSize(), style = ParticleStyle.BURST, durationMs = 700)
+        IconButton(onClick = onClick, modifier = Modifier.graphicsLayer {
+            scaleX = 1f + sin(PI * sparkle.value).toFloat() * 0.12f
+            scaleY = scaleX
+        }) {
+            Crossfade(targetState = favorite, animationSpec = tween(130), label = "favorite-icon") { selected ->
+                Icon(
+                    if (selected) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = contentDescription
+                        ?: if (selected) "حذف از علاقه‌مندی" else "افزودن به علاقه‌مندی",
+                    tint = tint,
+                )
+            }
         }
     }
 }
@@ -166,6 +180,24 @@ fun TrackRow(
 }
 
 fun displayTitle(raw: String): String = PersianText.cleanDisplayTitle(raw).ifBlank { "آهنگ بدون عنوان" }
+
+/** Icon actions retain a spoken label, a long-press tooltip and a 48 dp touch target. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun IconAction(label: String, icon: ImageVector, onClick: () -> Unit,
+                        enabled: Boolean = true, selected: Boolean? = null, busy: Boolean = false,
+                        tint: Color = TextSecondary) {
+    TooltipBox(positionProvider = TooltipDefaults.rememberPlainTooltipPositionProvider(),
+        tooltip = { PlainTooltip { Text(label) } }, state = rememberTooltipState()) {
+        IconButton(onClick = onClick, enabled = enabled,
+            modifier = Modifier.size(48.dp).background(if (selected == true) AccentDeep else Color.Transparent, CircleShape)
+                .semantics { contentDescription = label; selected?.let { this.selected = it } }) {
+            if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = tint)
+            else Icon(icon, null, tint = if (!enabled) TextMuted else if (selected == true) Accent else tint,
+                modifier = Modifier.size(23.dp))
+        }
+    }
+}
 
 @Composable
 fun SectionHeader(title: String, action: (@Composable () -> Unit)? = null) {

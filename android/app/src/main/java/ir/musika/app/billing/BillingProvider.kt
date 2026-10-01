@@ -11,7 +11,7 @@ sealed interface PurchaseResult {
 }
 interface BillingProvider {
     val configured: Boolean
-    suspend fun purchaseSubscription(registry: ActivityResultRegistry): PurchaseResult
+    suspend fun purchaseSubscription(productId: String, registry: ActivityResultRegistry, upgradeFromProductId: String? = null): PurchaseResult
     suspend fun restore(): Entitlement
-    suspend fun subscriptionPrice(): String?
+    suspend fun subscriptionPrices(): Map<String, String>
 }

@@ -11,6 +11,8 @@ import androidx.media3.session.*
 import ir.musika.engine.*
 import ir.musika.app.billing.PurchaseResult
 import ir.musika.app.billing.BillingException
+import ir.musika.app.billing.planForProduct
+import ir.musika.app.billing.SubscriptionPlan
 import androidx.activity.result.ActivityResultRegistry
 import ir.musika.app.storage.*
 import ir.musika.app.download.*
@@ -34,8 +36,13 @@ data class PlayerUiState(
 
 enum class SearchOutcome { IDLE, SEARCHING, COMPLETE, EMPTY, FAILED, STOPPED }
 
+data class DownloadQuotaPrompt(val productId: String?, val limit: Int, val used: Int, val reserved: Int)
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val graph = (app as MusikaApplication).graph
+    private val _downloadQuotaPrompt = MutableStateFlow<DownloadQuotaPrompt?>(null)
+    val downloadQuotaPrompt = _downloadQuotaPrompt.asStateFlow()
+    fun dismissDownloadQuotaPrompt() { _downloadQuotaPrompt.value = null }
     val recentTracks = graph.history.recent
     val recentSearches = graph.history.searches
     private val _searchQuery = MutableStateFlow("")
@@ -85,11 +92,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     fun clearListeningHistory() = graph.history.clearRecent()
     fun clearMessage(message: String) { if (_message.value == message) _message.value = "" }
     val tracks = graph.db.music().observeTracks()
+    val availableDownloads = tracks.map { saved -> saved.filter { it.hasDownloadedAudio() } }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
     val favoriteTracks = graph.db.music().observeFavoriteTracks()
     val homeTracks = graph.db.music().observeHomeTracks()
     val collections = graph.db.music().observeCollections()
     val collectionSummaries = graph.db.music().observeCollectionSummaries()
     val freeUsed = graph.db.music().observeFreeUsed()
+    val subscriptionDownloadUsed = graph.db.music().observeSubscriptionUsed()
     val downloads = graph.db.music().observeDownloads()
     private val _preparingDownloads = MutableStateFlow<Map<String, TrackCandidate>>(emptyMap())
     val preparingDownloads = _preparingDownloads.asStateFlow()
@@ -121,13 +132,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val showPlayer = _showPlayer.asStateFlow()
     private val _premiumActive = MutableStateFlow(false)
     val premiumActive = _premiumActive.asStateFlow()
+    private val _subscriptionEntitlement = MutableStateFlow(Entitlement())
+    val subscriptionEntitlement = _subscriptionEntitlement.asStateFlow()
     val billingConfigured = graph.billing.configured
     private val _billingBusy = MutableStateFlow(false)
     val billingBusy = _billingBusy.asStateFlow()
+    private val _purchaseInProgress = MutableStateFlow(false)
+    val purchaseInProgress = _purchaseInProgress.asStateFlow()
+    private val _subscriptionWelcome = MutableStateFlow<String?>(null)
+    val subscriptionWelcome = _subscriptionWelcome.asStateFlow()
+    fun dismissSubscriptionWelcome() { _subscriptionWelcome.value = null }
     private val _billingMessage = MutableStateFlow("")
     val billingMessage = _billingMessage.asStateFlow()
-    private val _subscriptionPrice = MutableStateFlow<String?>(null)
-    val subscriptionPrice = _subscriptionPrice.asStateFlow()
+    private val _subscriptionPrices = MutableStateFlow<Map<String, String>>(emptyMap())
+    val subscriptionPrices = _subscriptionPrices.asStateFlow()
     private val _lyrics = MutableStateFlow<String?>(null)
     val lyrics = _lyrics.asStateFlow()
     private val _lyricsLoading = MutableStateFlow(false)
@@ -316,6 +334,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         return (pinned + live).map { it.id }
     }
 
+    private fun activeSearchConcurrency(): Int {
+        val entitlement = _subscriptionEntitlement.value
+        return trustedActivePlan(entitlement)?.searchConcurrency ?: 2
+    }
+
     private suspend fun collectSearchPage(generation: Int) {
         if (generation != searchGeneration) return
         val offset = nextSearchSourceOffset
@@ -329,6 +352,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         nextSearchSourceOffset = offset + limit
         val livePageSourceIds = orderedSearchSourceIds.drop(offset).take(limit).filter { it != "demo" }
         try {
+            // Refresh a paid lease when needed, rather than silently reducing subscribers to free speed after a minute.
+            val lastEntitlement = _subscriptionEntitlement.value
+            if (lastEntitlement.verified && !lastEntitlement.active(System.currentTimeMillis())) refreshEntitlementForQuota()
             graph.search.searchPage(
                 raw = activeSearchTerm,
                 sourceOffset = offset,
@@ -338,6 +364,7 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
                 perSourceTimeoutMs = perSourceSearchTimeoutMs,
                 pageTimeoutMs = searchPageTimeoutMs,
                 orderedSourceIds = orderedSearchSourceIds,
+                concurrencyOverride = activeSearchConcurrency(),
             ).collect { event ->
                 if (generation != searchGeneration) return@collect
                 when (event) {
@@ -386,10 +413,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun audio(candidate: TrackCandidate): ResolvedAudio {
-        val saved = graph.db.music().track(candidate.provisionalId)
-            ?: tracks.first().firstOrNull { it.localPath != null && SearchResultGrouping.sameResult(it.candidate(), candidate) }
-        if (saved?.localPath != null && File(saved.localPath).isFile)
-            return ResolvedAudio(candidate.copy(coverUrl = candidate.coverUrl ?: saved.coverUrl), Uri.fromFile(File(saved.localPath)).toString(), validated = true)
+        val saved = graph.library.downloadedTrack(candidate)
+        if (saved != null)
+            return ResolvedAudio(candidate.copy(coverUrl = candidate.coverUrl ?: saved.coverUrl), Uri.fromFile(File(saved.localPath!!)).toString(), validated = true)
         // Prefer an already resolved+validated link of this exact result…
         graph.requests.values.firstOrNull {
             it.track.provisionalId == candidate.provisionalId && it.validated && !it.url.startsWith("file:")
@@ -509,7 +535,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     fun previous() = playbackAction {
         val state = _player.value; if (state.queue.isEmpty()) return@playbackAction
-        if ((controller?.currentPosition ?: 0) > 3000) { controller?.seekTo(0); return@playbackAction }
+        if ((controller?.currentPosition ?: 0) > 3000) {
+            val saved = graph.library.downloadedTrack(state.queue[state.queueIndex])
+            val localUri = saved?.localPath?.let { Uri.fromFile(File(it)) }
+            if (localUri != null && localUri != controller?.currentMediaItem?.localConfiguration?.uri)
+                playAllInternal(state.queue, state.queueIndex)
+            else controller?.seekTo(0)
+            return@playbackAction
+        }
         val prevIndex = if (state.queueIndex - 1 >= 0) state.queueIndex - 1
             else if (state.repeatAll) state.queue.size - 1 else state.queueIndex
         playAllInternal(state.queue, prevIndex)
@@ -575,12 +608,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     }
 
     fun newAlbum(title: String) = action {
-        graph.library.newAlbum(title); _message.value = "پلی‌لیست «$title» ساخته شد"
+        val entitlement = refreshEntitlementForQuota()
+        val plan = trustedActivePlan(entitlement)
+        val maxAlbums = plan?.albumLimit ?: if (plan != null) null else 2
+        graph.library.newAlbum(title, maxAlbums); _message.value = "پلی‌لیست «$title» ساخته شد"
     }
 
     fun newAlbumWithTrack(title: String, candidate: TrackCandidate) = action {
-        val id = graph.library.newAlbum(title)
-        graph.library.addToAlbum(id, candidate)
+        val entitlement = refreshEntitlementForQuota()
+        val plan = trustedActivePlan(entitlement)
+        val maxAlbums = plan?.albumLimit ?: if (plan != null) null else 2
+        graph.library.newAlbumWithTrack(title, candidate, maxAlbums)
         _message.value = "پلی‌لیست ساخته شد و آهنگ به آن اضافه شد"
     }
 
@@ -596,26 +634,27 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         graph.library.deleteAlbum(albumId); _message.value = "پلی‌لیست حذف شد"
     }
 
+    private suspend fun <T : Any> quotaOrPrompt(plan: SubscriptionPlan?, block: suspend () -> T): T? =
+        try { block() } catch (e: DownloadQuotaExceededException) {
+            _downloadQuotaPrompt.value = DownloadQuotaPrompt(plan?.productId, e.limit, e.committed, e.reserved)
+            null
+        }
+
     fun download(candidate: TrackCandidate) = preparingDownload(candidate) {
         if (graph.db.music().active(candidate.provisionalId) != null) return@preparingDownload
-        // Resolve first: an unresolvable track must not consume a quota slot.
+        val entitlement = refreshEntitlementForQuota()
+        val plan = trustedActivePlan(entitlement)
+        val subscribed = plan != null
+        val limit = plan?.downloadLimit
+        if (quotaOrPrompt(plan) { graph.downloads.requireQuota(candidate.provisionalId, subscribed, limit) } == null) return@preparingDownload
+        // Preflight does not reserve a slot. Resolve before the final atomic reservation.
         val resolved = graph.requests.values.firstOrNull {
             it.track.provisionalId == candidate.provisionalId && it.validated && it.url.startsWith("https://")
         } ?: graph.requests.values.firstOrNull {
             it.validated && it.url.startsWith("https://") && SearchResultGrouping.sameResult(it.track, candidate)
         } ?: graph.resolveValidated(candidate) ?: error("NO_PLAYABLE_AUDIO")
-        val entitlement = try {
-            graph.billing.restore()
-        } catch (e: TimeoutCancellationException) {
-            _billingMessage.value = billingError("BILLING_TIMEOUT")
-            Entitlement()
-        } catch (e: CancellationException) { throw e }
-        catch (e: Exception) {
-            _billingMessage.value = billingError((e as? BillingException)?.code ?: "BAZAAR_UNAVAILABLE")
-            Entitlement()
-        }
-        _premiumActive.value = entitlement.active(System.currentTimeMillis())
-        val job = graph.downloads.reserve(candidate, entitlement.active(System.currentTimeMillis()))
+        val finalPlan = trustedActivePlan(if (entitlement.active(System.currentTimeMillis())) entitlement else refreshEntitlementForQuota())
+        val job = quotaOrPrompt(finalPlan) { graph.downloads.reserve(candidate, finalPlan != null, finalPlan?.downloadLimit) } ?: return@preparingDownload
         graph.downloadRequests[job.id] = resolved
         try {
             ContextCompat.startForegroundService(
@@ -634,8 +673,14 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val track = graph.db.music().track(job.trackId) ?: error("TRACK_MISSING")
         preparingDownload(track.candidate()) {
             if (graph.db.music().active(job.trackId) != null) return@preparingDownload
+            val entitlement = refreshEntitlementForQuota()
+            val plan = trustedActivePlan(entitlement)
+            val subscribed = plan != null
+            val limit = plan?.downloadLimit
+            if (quotaOrPrompt(plan) { graph.downloads.requireQuota(job.trackId, subscribed, limit) } == null) return@preparingDownload
             val resolved = graph.resolveValidated(track.candidate()) ?: error("NO_PLAYABLE_AUDIO")
-            graph.downloads.requeue(job.id)
+            val finalPlan = trustedActivePlan(if (entitlement.active(System.currentTimeMillis())) entitlement else refreshEntitlementForQuota())
+            if (quotaOrPrompt(finalPlan) { graph.downloads.requeue(job.id, finalPlan != null, finalPlan?.downloadLimit) } == null) return@preparingDownload
             graph.downloadRequests[job.id] = resolved
             try {
                 ContextCompat.startForegroundService(
@@ -657,45 +702,91 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
 
     /** Called in the Activity lifecycle scope so a destroyed Activity never stays
      * retained by a pending purchase. A recreated Activity restores from Bazaar. */
-    suspend fun activatePremium(registry: ActivityResultRegistry) {
+    suspend fun activatePremium(productId: String, registry: ActivityResultRegistry, upgradeFromProductId: String? = null) {
         if (_billingBusy.value) return
         _billingBusy.value = true
+        _purchaseInProgress.value = true
         _billingMessage.value = ""
         try {
-            _billingMessage.value = when (val result = graph.billing.purchaseSubscription(registry)) {
+            _billingMessage.value = when (val result = graph.billing.purchaseSubscription(productId, registry, upgradeFromProductId)) {
                 is PurchaseResult.Purchased -> {
-                    _premiumActive.value = result.entitlement.active(System.currentTimeMillis())
-                    "اشتراک بازار تأیید شد؛ دانلود نامحدود فعال است"
+                    applyEntitlement(result.entitlement)
+                    val plan = trustedActivePlan(result.entitlement)
+                    if (plan != null) {
+                        _subscriptionWelcome.value = plan.productId
+                        "اشتراک ${plan.title} توسط کافه‌بازار تأیید شد"
+                    } else billingError("SUBSCRIPTION_NOT_CONFIRMED")
                 }
                 PurchaseResult.Cancelled -> "پرداخت لغو شد"
                 PurchaseResult.NotConfigured -> "اشتراک به‌زودی در دسترس قرار می‌گیرد"
-                is PurchaseResult.Failed -> billingError(result.code)
+                is PurchaseResult.Failed -> {
+                    if (result.code in setOf("SUBSCRIPTION_CHANGED", "UPGRADE_REQUIRED")) {
+                        refreshEntitlementForQuota()
+                    }
+                    billingError(result.code)
+                }
             }
             _message.value = _billingMessage.value
-        } finally { _billingBusy.value = false }
+        } finally { _purchaseInProgress.value = false; _billingBusy.value = false }
     }
 
     fun refreshSubscription(showMessage: Boolean = false) {
-        if (_billingBusy.value || !billingConfigured) return
+        if (_billingBusy.value) return
+        if (!billingConfigured) {
+            _subscriptionPrices.value = emptyMap()
+            applyEntitlement(Entitlement())
+            return
+        }
         _billingBusy.value = true
+        _subscriptionPrices.value = emptyMap()
+        val previousProductId = if (_premiumActive.value) _subscriptionEntitlement.value.productId else null
         viewModelScope.launch {
             var inventoryConfirmed = false
             try {
-                _premiumActive.value = graph.billing.restore().active(System.currentTimeMillis())
+                val entitlement = graph.billing.restore()
+                applyEntitlement(entitlement)
+                val restoredPlan = trustedActivePlan(entitlement)
+                if (showMessage && restoredPlan != null && previousProductId != restoredPlan.productId) {
+                    _subscriptionWelcome.value = restoredPlan.productId
+                }
                 inventoryConfirmed = true
                 _billingMessage.value = if (showMessage) {
-                    if (_premiumActive.value) "اشتراک بازار بازیابی شد" else "اشتراک فعالی برای این حساب پیدا نشد"
+                    if (entitlement.active(System.currentTimeMillis())) "اشتراک بازار بازیابی شد" else "اشتراک فعالی برای این حساب پیدا نشد"
                 } else ""
-                _subscriptionPrice.value = graph.billing.subscriptionPrice()?.takeIf { it.isNotBlank() }
+                _subscriptionPrices.value = graph.billing.subscriptionPrices()
             } catch (e: TimeoutCancellationException) {
                 _billingMessage.value = billingError("BILLING_TIMEOUT")
             } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 _billingMessage.value = billingError((e as? BillingException)?.code ?: "BAZAAR_UNAVAILABLE")
             } finally {
-                if (!inventoryConfirmed) _premiumActive.value = false
+                if (!inventoryConfirmed) applyEntitlement(Entitlement())
                 _billingBusy.value = false
             }
+        }
+    }
+
+    private fun applyEntitlement(entitlement: Entitlement) {
+        _subscriptionEntitlement.value = entitlement
+        val plan = trustedActivePlan(entitlement)
+        _premiumActive.value = plan != null
+        if (_subscriptionWelcome.value != plan?.productId) _subscriptionWelcome.value = null
+    }
+
+    private fun trustedActivePlan(entitlement: Entitlement, nowMs: Long = System.currentTimeMillis()) =
+        planForProduct(entitlement.productId)?.takeIf { entitlement.active(nowMs) && entitlement.level == it.level }
+
+    /** Refresh signed inventory before a quota decision. Any failure falls back to free limits. */
+    private suspend fun refreshEntitlementForQuota(): Entitlement {
+        return try {
+            graph.billing.restore().also(::applyEntitlement)
+        } catch (e: TimeoutCancellationException) {
+            _billingMessage.value = billingError("BILLING_TIMEOUT")
+            Entitlement().also(::applyEntitlement)
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            _billingMessage.value = billingError((e as? BillingException)?.code ?: "BAZAAR_UNAVAILABLE")
+            Entitlement().also(::applyEntitlement)
         }
     }
 
@@ -707,13 +798,20 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         "SUBSCRIPTION_NOT_CONFIRMED" -> "اشتراک هنوز تأیید نشده؛ از بازیابی اشتراک استفاده کن"
         "PURCHASE_START_FAILED" -> "صفحهٔ پرداخت باز نشد؛ بازار را به‌روز کن یا اشتراک را بازیابی کن"
         "PURCHASE_FAILED" -> "پرداخت کامل نشد؛ دوباره تلاش کن یا اشتراک را بازیابی کن"
+        "PRODUCT_UNAVAILABLE" -> "این طرح یا قیمت آن فعلاً در کافه‌بازار در دسترس نیست"
+        "UNKNOWN_PRODUCT" -> "شناسهٔ این اشتراک معتبر نیست"
+        "UPGRADE_REQUIRED", "SUBSCRIPTION_ALREADY_ACTIVE" -> "این طرح یا طرح بالاتر فعال است؛ فقط می‌توانی به طرح قوی‌تر ارتقا بدهی"
+        "SUBSCRIPTION_CHANGED" -> "وضعیت اشتراک تغییر کرده؛ طرح فعال را بررسی کن و خرید را دوباره تأیید کن"
         else -> "ارتباط با بازار برقرار نشد؛ اینترنت و ورود به حساب بازار را بررسی کن"
     }
 
     private fun action(block: suspend () -> Unit) { viewModelScope.launch {
         try { block() } catch (e: CancellationException) { throw e }
         catch (e: Exception) { _message.value = when (e.message) {
-            "FREE_LIMIT_REACHED" -> "سهمیهٔ ۵۰ دانلود رایگان پر شده؛ برای آهنگ تازه به اشتراک نیاز داری"
+            "FREE_LIMIT_REACHED" -> "سهمیهٔ ۵ دانلود رایگان پر شده؛ برای ادامه اشتراک بگیر"
+            "SUBSCRIPTION_DOWNLOAD_LIMIT_REACHED" -> "سهمیهٔ دانلود ۳۰روزهٔ اشتراکت پر شده است"
+            "ALBUM_LIMIT_REACHED" -> "سهمیهٔ ساخت پلی‌لیست این طرح پر شده است"
+            "JOB_ALREADY_ACTIVE" -> "این آهنگ در صف دانلود است"
             "FIRST_DOWNLOAD_TRACK" -> "ابتدا آهنگ را دانلود کن"
             "PLAYER_CONNECTING" -> "پخش‌کننده در حال اتصال است؛ دوباره تلاش کن"
             "NO_PLAYABLE_AUDIO" -> "پخش این نتیجه ممکن نشد؛ فایل صوتی معتبری پیدا نشد"

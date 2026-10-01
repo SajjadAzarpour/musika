@@ -1,7 +1,10 @@
 package ir.musika.app.ui
 
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -19,11 +22,17 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
+import ir.musika.app.R
 import ir.musika.app.artistNameForDisplay
+import ir.musika.app.storage.DownloadEntity
 import ir.musika.engine.SearchResultGrouping
 import ir.musika.engine.TrackCandidate
 
@@ -32,7 +41,9 @@ fun MusicTrackRow(track: TrackCandidate, onPlay: () -> Unit, onMore: (() -> Unit
                   isCurrent: Boolean = false, isLoading: Boolean = false, downloaded: Boolean = false,
                   favorite: Boolean = false, onFavorite: (() -> Unit)? = null) {
     val artist = artistNameForDisplay(track.artist)
-    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).clickable(onClick = onPlay).padding(vertical = 7.dp),
+    Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+        .background(if (downloaded) Accent.copy(alpha = 0.06f) else Color.Transparent)
+        .clickable(onClick = onPlay).padding(horizontal = if (downloaded) 6.dp else 0.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically) {
         TrackCover(track.coverUrl, 52.dp)
         Spacer(Modifier.width(12.dp))
@@ -59,15 +70,81 @@ fun MusicTrackRow(track: TrackCandidate, onPlay: () -> Unit, onMore: (() -> Unit
     }
 }
 
-data class DiscoverCategory(val title: String, val query: String, val color: Color, val icon: ImageVector)
+data class DiscoverCategory(
+    val title: String,
+    val color: Color,
+    val icon: ImageVector,
+    val imageRes: Int,
+    val searchQueries: List<String>,
+) {
+    init { require(searchQueries.size == 30 && searchQueries.distinct().size == 30) }
+}
+
+private fun moodQueries(topics: List<String>, templates: List<String>): List<String> =
+    templates.flatMap { template -> topics.map { template.replace("{topic}", it) } }
+
 val discoverCategories = listOf(
-    DiscoverCategory("پاپ ایرانی", "بهنام بانی", Color(0xFFB12C6B), Icons.Rounded.Mic),
-    DiscoverCategory("خاطره‌بازی", "معین", Color(0xFF7355B6), Icons.Rounded.Album),
-    DiscoverCategory("آرام و عاشقانه", "رضا بهرام", Color(0xFF176C74), Icons.Rounded.Favorite),
-    DiscoverCategory("ریمیکس", "ریمیکس", Color(0xFFC65A19), Icons.Rounded.Headphones),
-    DiscoverCategory("موسیقی سنتی", "شجریان", Color(0xFF9C6B21), Icons.Rounded.MusicNote),
-    DiscoverCategory("رپ فارسی", "یاس", Color(0xFF345995), Icons.Rounded.GraphicEq),
+    DiscoverCategory("پاپ ایرانی", Color(0xFFB12C6B), Icons.Rounded.Mic, R.drawable.mood_pop_iranian,
+        moodQueries(listOf("محسن یگانه", "بهنام بانی", "ماکان بند", "علی یاسینی", "اشوان", "حامیم", "بابک جهانبخش", "مهدی احمدوند", "آرون افشار", "گرشا رضایی"),
+            listOf("آهنگ جدید {topic}", "بهترین آهنگ‌های {topic}", "ترانه‌های محبوب {topic}"))),
+    DiscoverCategory("خاطره‌بازی", Color(0xFF7355B6), Icons.Rounded.Album, R.drawable.mood_nostalgia,
+        moodQueries(listOf("معین", "داریوش", "ابی", "گوگوش", "هایده", "مهستی", "فریدون فروغی", "فرهاد", "ویگن", "حبیب"),
+            listOf("آهنگ قدیمی {topic}", "ترانه خاطره‌انگیز {topic}", "آهنگ ماندگار {topic}"))),
+    DiscoverCategory("آرام و عاشقانه", Color(0xFF176C74), Icons.Rounded.Favorite, R.drawable.mood_romantic,
+        moodQueries(listOf("رضا بهرام", "احسان خواجه‌امیری", "روزبه بمانی", "محمد علیزاده", "حمید هیراد", "راغب", "مسیح و آرش", "شهاب رمضان", "علیرضا طلیسچی", "حامیم"),
+            listOf("آهنگ عاشقانه {topic}", "ترانه آرام {topic}", "آهنگ احساسی {topic}"))),
+    DiscoverCategory("ریمیکس", Color(0xFFC65A19), Icons.Rounded.Headphones, R.drawable.mood_remix,
+        moodQueries(listOf("ایرانی", "محسن یگانه", "ماکان بند", "بهنام بانی", "ریمیکس شاد", "ریمیکس جدید", "دی‌جی سروش", "دی‌جی تبا", "پاپ فارسی", "آهنگ‌های ترند"),
+            listOf("ریمیکس {topic}", "ریمیکس شاد {topic}", "ریمیکس جدید {topic}"))),
+    DiscoverCategory("بی‌کلام", Color(0xFF54826A), Icons.Rounded.GraphicEq, R.drawable.mood_instrumental,
+        moodQueries(listOf("سنتور ایرانی", "سه‌تار", "تار ایرانی", "پیانو ایرانی", "گیتار آرام", "ویولن ایرانی", "نی ایرانی", "فلوت آرام", "موسیقی متن ایرانی", "موسیقی عرفانی"),
+            listOf("موسیقی بی‌کلام {topic}", "قطعه بی‌کلام {topic}", "موسیقی آرام {topic}"))),
+    DiscoverCategory("موسیقی سنتی", Color(0xFF9C6B21), Icons.Rounded.MusicNote, R.drawable.mood_traditional,
+        moodQueries(listOf("محمدرضا شجریان", "همایون شجریان", "شهرام ناظری", "علیرضا قربانی", "سالار عقیلی", "کیهان کلهر", "حسین علیزاده", "پرویز مشکاتیان", "گروه دستان", "موسیقی دستگاهی"),
+            listOf("آواز سنتی {topic}", "موسیقی اصیل ایرانی {topic}", "آهنگ سنتی {topic}"))),
+    DiscoverCategory("محلی ایرانی", Color(0xFF408080), Icons.Rounded.Explore, R.drawable.mood_local,
+        moodQueries(listOf("کردی", "لری", "مازندرانی", "ترکی آذری", "گیلکی", "بندری", "بلوچی", "بختیاری", "خراسانی", "ترکمنی"),
+            listOf("آهنگ محلی {topic}", "موسیقی محلی {topic}", "خوانندگان محلی {topic}"))),
+    DiscoverCategory("رپ فارسی", Color(0xFF345995), Icons.Rounded.GraphicEq, R.drawable.mood_rap,
+        moodQueries(listOf("یاس", "هیچکس", "بهرام", "رضا پیشرو", "شایع", "حصین", "سورنا", "عرفان", "زدبازی", "فدایی"),
+            listOf("رپ فارسی {topic}", "آهنگ‌های رپ {topic}", "ترک‌های {topic}"))),
+    DiscoverCategory("شاد و پرانرژی", Color(0xFFB55834), Icons.Rounded.Bolt, R.drawable.mood_party,
+        moodQueries(listOf("بهنام بانی", "شهرام شب‌پره", "سینا درخشنده", "مهدی جهانی", "ایوان بند", "آرون افشار", "پازل بند", "محسن ابراهیم‌زاده", "فرزاد فرزین", "ساسی"),
+            listOf("آهنگ شاد {topic}", "موسیقی پرانرژی {topic}", "ترانه برای مهمانی {topic}"))),
 )
+
+@Composable
+internal fun DiscoverMoodCard(category: DiscoverCategory, onSearch: (String) -> Unit, modifier: Modifier = Modifier,
+                              height: androidx.compose.ui.unit.Dp = 112.dp) {
+    var previousQuery by remember(category.title) { mutableStateOf<String?>(null) }
+    val interaction = remember { MutableInteractionSource() }
+    Surface(
+        onClick = {
+            val options = category.searchQueries.filterNot { it == previousQuery }
+            val query = options.random()
+            previousQuery = query
+            onSearch(query)
+        },
+        interactionSource = interaction,
+        modifier = modifier.height(height).then(pressMotion(interaction)),
+        shape = RoundedCornerShape(16.dp),
+        color = category.color,
+    ) {
+        Box(Modifier.fillMaxSize()) {
+            Image(painterResource(category.imageRes), contentDescription = null,
+                modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(
+                Color.Black.copy(alpha = 0.08f), category.color.copy(alpha = 0.22f), Color.Black.copy(alpha = 0.76f)
+            ))))
+            Box(Modifier.align(Alignment.TopStart).padding(10.dp).size(32.dp)
+                .background(Color.Black.copy(alpha = 0.24f), CircleShape), contentAlignment = Alignment.Center) {
+                Icon(category.icon, null, tint = Color.White, modifier = Modifier.size(18.dp))
+            }
+            Text(category.title, Modifier.align(Alignment.BottomStart).padding(horizontal = 12.dp, vertical = 10.dp),
+                color = Color.White, style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
 
 @Composable
 fun DiscoverGrid(onSearch: (String) -> Unit) {
@@ -75,16 +152,8 @@ fun DiscoverGrid(onSearch: (String) -> Unit) {
         discoverCategories.chunked(2).forEach { pair ->
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 pair.forEach { category ->
-                    Box(Modifier.weight(1f).height(94.dp).clip(RoundedCornerShape(10.dp))
-                        .background(category.color).clickable { onSearch(category.query) }) {
-                        Box(Modifier.align(Alignment.BottomEnd).offset(x = 12.dp, y = 14.dp).size(74.dp)
-                            .rotate(-18f).background(Color.Black.copy(alpha = 0.22f), RoundedCornerShape(12.dp)), contentAlignment = Alignment.Center) {
-                            Icon(category.icon, null, tint = Color.White.copy(alpha = 0.8f), modifier = Modifier.size(38.dp))
-                        }
-                        Column(Modifier.padding(14.dp).padding(end = 18.dp)) {
-                            Text(category.title, color = Color.White, style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                        }
-                    }
+                    val interaction = remember { MutableInteractionSource() }
+                    DiscoverMoodCard(category, onSearch, Modifier.weight(1f), 112.dp)
                 }
             }
         }
@@ -93,17 +162,22 @@ fun DiscoverGrid(onSearch: (String) -> Unit) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SongActionsSheet(vm: MainViewModel, track: TrackCandidate, askNotifications: () -> Unit, onDismiss: () -> Unit) {
+fun SongActionsSheet(vm: MainViewModel, track: TrackCandidate, askNotifications: () -> Unit,
+                     initialPlaylistMode: Boolean = false, showQuickActions: Boolean = true, onDismiss: () -> Unit) {
     val saved by vm.tracks.collectAsStateWithLifecycle(initialValue = emptyList())
+    val offline by vm.availableDownloads.collectAsStateWithLifecycle()
     val albums by vm.collections.collectAsStateWithLifecycle(initialValue = emptyList())
     val jobs by vm.downloads.collectAsStateWithLifecycle(initialValue = emptyList())
     val preparing by vm.preparingDownloads.collectAsStateWithLifecycle()
-    val entity = saved.firstOrNull { it.id == track.provisionalId } ?: saved.firstOrNull { SearchResultGrouping.sameResult(it.candidate(), track) }
+    val entity = offline.firstOrNull { it.id == track.provisionalId }
+        ?: offline.firstOrNull { SearchResultGrouping.sameResult(it.candidate(), track) }
+        ?: saved.firstOrNull { it.id == track.provisionalId }
+        ?: saved.firstOrNull { SearchResultGrouping.sameResult(it.candidate(), track) }
     val job = jobs.firstOrNull { it.trackId == (entity?.id ?: track.provisionalId) }
     val pending = preparing.values.any { SearchResultGrouping.sameResult(it, track) }
     val busy = pending || job?.state in setOf("QUEUED", "RUNNING")
-    val downloaded = entity?.localPath?.let { java.io.File(it).isFile } == true
-    var playlistMode by remember(track.provisionalId) { mutableStateOf(false) }
+    val downloaded = entity != null && offline.any { it.id == entity.id }
+    var playlistMode by remember(track.provisionalId, initialPlaylistMode) { mutableStateOf(initialPlaylistMode) }
     var newTitle by remember { mutableStateOf("") }
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = SurfaceColor, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
         androidx.compose.foundation.lazy.LazyColumn(Modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 32.dp)) {
@@ -132,10 +206,10 @@ fun SongActionsSheet(vm: MainViewModel, track: TrackCandidate, askNotifications:
             } else {
                 item { SheetAction(if (entity?.favorite == true) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                     if (entity?.favorite == true) "برداشتن از علاقه‌مندی" else "افزودن به علاقه‌مندی") { vm.favorite(entity?.candidate() ?: track); onDismiss() } }
-                item { SheetAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "افزودن به پلی‌لیست") { playlistMode = true } }
+                if (showQuickActions) item { SheetAction(Icons.AutoMirrored.Rounded.PlaylistAdd, "افزودن به پلی‌لیست") { playlistMode = true } }
                 item { SheetAction(Icons.Rounded.QueuePlayNext, "پخش بعد از آهنگ فعلی") { vm.enqueue(track, playNext = true); onDismiss() } }
                 item { SheetAction(Icons.AutoMirrored.Rounded.QueueMusic, "افزودن به صف پخش") { vm.enqueue(track); onDismiss() } }
-                item {
+                if (showQuickActions) item {
                     SheetAction(if (downloaded) Icons.Rounded.DownloadDone else Icons.Rounded.Download,
                         if (downloaded) "دانلودشده" else if (busy) "دانلود در جریان است" else "دانلود آهنگ", enabled = !downloaded && !busy) {
                         askNotifications()
@@ -144,6 +218,32 @@ fun SongActionsSheet(vm: MainViewModel, track: TrackCandidate, askNotifications:
                     if (busy || job?.state in setOf("FAILED", "INTERRUPTED", "CANCELLED")) DownloadProgressDetails(job, pending)
                 }
                 if (downloaded) item { SheetAction(Icons.Rounded.Share, "اشتراک فایل آهنگ") { entity?.let(vm::share); onDismiss() } }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun SongQuickActions(vm: MainViewModel, track: TrackCandidate, job: DownloadEntity?, pending: Boolean,
+                              downloaded: Boolean, askNotifications: () -> Unit, onAddToPlaylist: () -> Unit) {
+    val busy = pending || job?.state in setOf("QUEUED", "RUNNING")
+    val retry = job?.state in setOf("FAILED", "INTERRUPTED", "CANCELLED")
+    Column {
+        if (!downloaded && (busy || retry)) DownloadProgressDetails(job, pending)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End,
+            verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = {
+                askNotifications()
+                if (retry) vm.retryDownload(job!!) else vm.download(track)
+            }, enabled = !downloaded && !busy,
+                modifier = Modifier.semantics { if (busy) contentDescription = "دانلود در جریان است" }) {
+                if (busy) CircularProgressIndicator(Modifier.size(20.dp), strokeWidth = 2.dp, color = Accent)
+                else Icon(when { downloaded -> Icons.Rounded.DownloadDone; retry -> Icons.Rounded.Refresh; else -> Icons.Rounded.Download },
+                    when { downloaded -> "دانلودشده"; retry -> "تلاش دوباره برای دانلود"; else -> "دانلود آهنگ" },
+                    tint = if (downloaded) Accent else TextSecondary)
+            }
+            IconButton(onClick = onAddToPlaylist) {
+                Icon(Icons.AutoMirrored.Rounded.PlaylistAdd, "افزودن به پلی‌لیست", tint = TextSecondary)
             }
         }
     }

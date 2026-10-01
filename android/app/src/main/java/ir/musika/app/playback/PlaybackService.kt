@@ -5,6 +5,8 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.datasource.*
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.audio.AudioSink
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.session.*
 import android.net.Uri
@@ -13,20 +15,70 @@ import ir.musika.engine.*
 import java.io.File
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import kotlinx.coroutines.*
 
 @androidx.annotation.OptIn(UnstableApi::class)
 class PlaybackService : MediaSessionService() {
     private var session: MediaSession?=null
+    private val playbackScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private var pendingPlay: Job? = null
     override fun onCreate() {
         super.onCreate()
         val graph=(application as MusikaApplication).graph
         val factory=DataSource.Factory { ScopedDataSource(this,graph.requests) }
-        // Keep visualization UI-only; custom audio processors must not touch playback PCM.
-        val player=ExoPlayer.Builder(this).setMediaSourceFactory(DefaultMediaSourceFactory(factory)).build().apply {
+        val renderersFactory = object : DefaultRenderersFactory(this) {
+            override fun buildAudioSink(
+                context: android.content.Context,
+                enableFloatOutput: Boolean,
+                enableAudioOutputPlaybackParams: Boolean,
+            ): AudioSink? {
+                val sink = super.buildAudioSink(context, enableFloatOutput, enableAudioOutputPlaybackParams)
+                    ?: return null
+                return SpectrumAudioSink(sink, graph.playbackSpectrum)
+            }
+        }
+        val player=ExoPlayer.Builder(this, renderersFactory)
+            .setMediaSourceFactory(DefaultMediaSourceFactory(factory)).build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MUSIC).build(),true)
             setHandleAudioBecomingNoisy(true)
+            addListener(object : Player.Listener {
+                override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
+                    graph.playbackSpectrum.clear()
+                }
+            })
         }
-        session=MediaSession.Builder(this,player).setCallback(object: MediaSession.Callback {
+        // This also covers resumes from notification and headset controls. Check on IO,
+        // then replace the stream only at an explicit play request, preserving its position.
+        val offlineFirstPlayer = object : ForwardingPlayer(player) {
+            private fun requestPlay() {
+                pendingPlay?.cancel()
+                pendingPlay = playbackScope.launch {
+                    val original = player.currentMediaItem ?: return@launch
+                    val registered = graph.requests[original.localConfiguration?.uri.toString()] ?: return@launch
+                    val saved = graph.library.downloadedTrack(registered.track)
+                    if (player.currentMediaItem != original) return@launch
+                    if (saved != null) {
+                        val uri = Uri.fromFile(File(saved.localPath!!))
+                        if (uri != original.localConfiguration?.uri) {
+                            val position = if (player.playbackState == Player.STATE_ENDED) 0L else player.currentPosition.coerceAtLeast(0)
+                            graph.requests[uri.toString()] = ResolvedAudio(registered.track, uri.toString(), validated = true)
+                            player.setMediaItem(original.buildUpon().setUri(uri).build(), position)
+                            player.prepare()
+                        }
+                    }
+                    if (player.playbackState == Player.STATE_IDLE || player.playerError != null) player.prepare()
+                    player.play()
+                }
+            }
+
+            override fun play() = requestPlay()
+            override fun pause() { pendingPlay?.cancel(); player.pause() }
+            override fun stop() { pendingPlay?.cancel(); player.stop() }
+            override fun setPlayWhenReady(playWhenReady: Boolean) {
+                if (playWhenReady) requestPlay() else { pendingPlay?.cancel(); player.playWhenReady = false }
+            }
+        }
+        session=MediaSession.Builder(this,offlineFirstPlayer).setCallback(object: MediaSession.Callback {
             override fun onAddMediaItems(session: MediaSession,controller: MediaSession.ControllerInfo,items: MutableList<MediaItem>): ListenableFuture<MutableList<MediaItem>> {
                 // Only media explicitly registered by our UI can enter the player.
                 val approved=items.filter { graph.requests.containsKey(it.localConfiguration?.uri.toString()) }.toMutableList()
@@ -35,7 +87,12 @@ class PlaybackService : MediaSessionService() {
         }).build()
     }
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo)=session
-    override fun onDestroy() { session?.run { player.release();release() };session=null;super.onDestroy() }
+    override fun onDestroy() {
+        playbackScope.cancel()
+        session?.run { player.release();release() }
+        session=null
+        super.onDestroy()
+    }
 }
 
 @androidx.annotation.OptIn(UnstableApi::class)

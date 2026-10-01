@@ -1,7 +1,7 @@
 # Copy to bazaar.properties and fill with values from the Bazaar developer panel.
 # RSA PUBLIC key only, Base64 on one line; never put a private signing key here.
 rsaPublicKey=
-# Legacy single-product billing setting. Leave empty while the four-plan UI is
-# awaiting purchase logic. Do not choose a default product on the user's behalf.
+# Legacy setting retained empty for older local configurations.
 subscriptionProductId=
-# UI plan catalog: _30_low, _30_med, _30_high, _30_ultra (30-day subscriptions).
+# Monthly Bazaar subscriptions configured in the local developer panel.
+subscriptionProductIds=_30_low,_30_med,_30_high,_30_ultra

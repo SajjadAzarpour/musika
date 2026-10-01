@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,23 +32,30 @@ fun DownloadProgressDetails(job: DownloadEntity?, preparing: Boolean = false) {
     val received = job?.downloadedBytes ?: 0
     val running = job?.state == "RUNNING"
     val completed = job?.state == "COMPLETED"
+    val completionPulse = rememberSuccessPulse(completed)
     val ratio = if (completed) 1f else if (total != null) (received.toDouble() / total).toFloat().coerceIn(0f, 1f) else 0f
     val progress by animateFloatAsState(if (completed) 1f else ratio.coerceAtMost(0.99f), tween(220), label = "downloadProgress")
     val label = when {
-        preparing -> "در حال آماده‌سازی دانلود…"
-        running && total != null && received >= total -> "در حال بررسی و ذخیرهٔ فایل…"
+        preparing -> "آماده‌سازی…"
+        running && total != null && received >= total -> "ذخیره‌سازی…"
         else -> when (job?.state) {
-            "QUEUED" -> "در صف دانلود"
-            "RUNNING" -> "در حال دانلود"
-            "COMPLETED" -> "دانلود کامل شد"
-            "FAILED", "INTERRUPTED", "CANCELLED" -> "دانلود متوقف شد؛ دوباره تلاش کن"
-            else -> "در حال آماده‌سازی دانلود…"
+            "QUEUED" -> "در صف"
+            "RUNNING" -> "دانلود…"
+            "COMPLETED" -> "کامل شد"
+            "FAILED" -> "ناموفق"
+            "INTERRUPTED" -> "قطع شد"
+            "CANCELLED" -> "لغو شد"
+            else -> "آماده‌سازی…"
         }
     }
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
             Text(label, Modifier.weight(1f), style = MaterialTheme.typography.labelMedium,
                 color = if (job?.state in listOf("FAILED", "INTERRUPTED")) Danger else Accent)
+            if (completed) Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
+                ParticleAccent(completionPulse, Modifier.matchParentSize(), style = ParticleStyle.BURST, durationMs = 650)
+                Icon(Icons.Rounded.CheckCircle, null, tint = Accent, modifier = Modifier.size(18.dp))
+            }
             if (total != null && !preparing) {
                 // 100% is reserved for a validated, saved file.
                 val percent = if (completed) 100 else (ratio * 100).toInt().coerceAtMost(99)

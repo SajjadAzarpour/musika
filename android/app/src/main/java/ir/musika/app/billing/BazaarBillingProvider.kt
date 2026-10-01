@@ -9,6 +9,7 @@ import ir.cafebazaar.poolakey.Payment
 import ir.cafebazaar.poolakey.config.PaymentConfiguration
 import ir.cafebazaar.poolakey.config.SecurityCheck
 import ir.cafebazaar.poolakey.entity.PurchaseInfo
+import ir.cafebazaar.poolakey.entity.SkuDetails
 import ir.cafebazaar.poolakey.request.PurchaseRequest
 import ir.musika.app.BuildConfig
 import ir.musika.engine.Entitlement
@@ -28,41 +29,59 @@ import kotlin.coroutines.resumeWithException
 
 class BillingException(val code: String) : Exception(code)
 
-/** No persistent premium flag or guessed billing period. Bazaar's signed subscription
- * inventory is checked on foreground entry, explicit restore, and before each download. */
+/** Bazaar's signed inventory is the only source of subscription ownership. */
 class BazaarBillingProvider(context: Context) : BillingProvider {
     private val app = context.applicationContext
-    private val productId = BuildConfig.BAZAAR_SUBSCRIPTION_PRODUCT_ID
+    private val productIds = BuildConfig.BAZAAR_SUBSCRIPTION_PRODUCT_IDS.split(',').map(String::trim).filter(String::isNotBlank).toSet()
     private val rsaKey = BuildConfig.BAZAAR_RSA_PUBLIC_KEY.filterNot(Char::isWhitespace)
     private val mutex = Mutex()
-    private val policy = VerifiedSubscriptionPolicy(productId, app.packageName)
-    override val configured = productId.isNotBlank() && rsaKey.isNotBlank()
+    private val policy = VerifiedSubscriptionPolicy(productIds, app.packageName)
+    override val configured = productIds.isNotEmpty() && rsaKey.isNotBlank()
 
     override suspend fun restore(): Entitlement =
         if (!configured) Entitlement() else withPayment { policy.entitlement(querySubscriptions(it), System.currentTimeMillis()) }
 
-    override suspend fun subscriptionPrice(): String? {
-        if (!configured) return null
+    override suspend fun subscriptionPrices(): Map<String, String> {
+        if (!configured) return emptyMap()
         return withPayment { payment ->
             withTimeout(15_000) {
-                await<List<ir.cafebazaar.poolakey.entity.SkuDetails>> { success, failure ->
-                    payment.getSubscriptionSkuDetails(listOf(productId)) {
+                val details = await<List<SkuDetails>> { success, failure ->
+                    payment.getSubscriptionSkuDetails(productIds.toList()) {
                         getSkuDetailsSucceed(success)
                         getSkuDetailsFailed(failure)
                     }
-                }.firstOrNull { it.sku == productId && it.type == "subs" }?.price
+                }
+                details.asSequence()
+                    .filter { it.sku in productIds && it.type == "subs" && it.price.isNotBlank() }
+                    .associate { it.sku to it.price }
             }
         }
     }
 
-    override suspend fun purchaseSubscription(registry: ActivityResultRegistry): PurchaseResult {
+    override suspend fun purchaseSubscription(productId: String, registry: ActivityResultRegistry, upgradeFromProductId: String?): PurchaseResult {
         if (!configured) return PurchaseResult.NotConfigured
+        if (productId !in productIds) return PurchaseResult.Failed("UNKNOWN_PRODUCT")
+        val target = planForProduct(productId) ?: return PurchaseResult.Failed("UNKNOWN_PRODUCT")
         return try {
             withPayment { payment ->
-                val existing = policy.entitlement(querySubscriptions(payment), System.currentTimeMillis())
-                if (existing.active(System.currentTimeMillis())) {
-                    return@withPayment PurchaseResult.Purchased(existing)
+                val now = System.currentTimeMillis()
+                val existing = policy.entitlement(querySubscriptions(payment), now)
+                val current = planForProduct(existing.productId).takeIf { existing.active(now) }
+                if (!canPurchasePlan(target, current)) return@withPayment PurchaseResult.Failed("UPGRADE_REQUIRED")
+                // Bind the user's separate-purchase confirmation to fresh, signed ownership.
+                if (current?.productId != upgradeFromProductId) {
+                    return@withPayment PurchaseResult.Failed("SUBSCRIPTION_CHANGED")
                 }
+                val listed = withTimeout(15_000) {
+                    await<List<SkuDetails>> { success, failure ->
+                        payment.getSubscriptionSkuDetails(listOf(productId)) {
+                            getSkuDetailsSucceed(success)
+                            getSkuDetailsFailed(failure)
+                        }
+                    }
+                }.any { it.sku == productId && it.type == "subs" && it.price.isNotBlank() }
+                if (!listed) return@withPayment PurchaseResult.Failed("PRODUCT_UNAVAILABLE")
+
                 val payload = UUID.randomUUID().toString()
                 val result = withTimeout(300_000) {
                     await<PurchaseResult> { success, _ ->
@@ -71,8 +90,8 @@ class BazaarBillingProvider(context: Context) : BillingProvider {
                             failedToBeginFlow { success(PurchaseResult.Failed("PURCHASE_START_FAILED")) }
                             purchaseFailed { success(PurchaseResult.Failed("PURCHASE_FAILED")) }
                             purchaseSucceed { purchase ->
-                                // Poolakey verifies the RSA signature. Also bind the result to this request.
-                                success(if (policy.matches(purchase) && purchase.payload == payload) {
+                                // Poolakey verifies RSA. Bind the signed response to this request as well.
+                                success(if (policy.matches(purchase) && purchase.productId == productId && purchase.payload == payload) {
                                     PurchaseResult.Purchased(Entitlement())
                                 } else PurchaseResult.Failed("INVALID_PURCHASE"))
                             }
@@ -81,7 +100,7 @@ class BazaarBillingProvider(context: Context) : BillingProvider {
                 }
                 if (result is PurchaseResult.Purchased) {
                     val restored = policy.entitlement(querySubscriptions(payment), System.currentTimeMillis())
-                    if (restored.active(System.currentTimeMillis())) PurchaseResult.Purchased(restored)
+                    if (restored.active(System.currentTimeMillis()) && restored.productId == productId) PurchaseResult.Purchased(restored)
                     else PurchaseResult.Failed("SUBSCRIPTION_NOT_CONFIRMED")
                 } else result
             }
@@ -121,7 +140,6 @@ class BazaarBillingProvider(context: Context) : BillingProvider {
                     }
                     block(payment)
                 } finally {
-                    // Releases the service, activity-result callbacks and Poolakey's worker thread.
                     connection?.disconnect()
                 }
             }
