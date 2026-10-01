@@ -5,9 +5,10 @@
 
 ## فایل‌ها
 
-- `musika_icon_1024.png` — نشان اصلی (یک نشانِ دو نت هشتم فیروزه‌ای روی زمینهٔ سرمه‌ای، بر پایهٔ `ui/design_tokens.json`).
+- `musika_launcher_mark.png` — نشان تازهٔ موزیکا با پس‌زمینهٔ شفاف؛ تصویر اصلی آیکون adaptive اندروید.
+- `musika_icon_1024.png` — آیکون مربعی فروشگاه روی زمینهٔ سرمه‌ای، ساخته‌شده از نشان شفاف.
 - `musika_icon_{48,72,96,144,192,512}.png` — خروجی‌های استاندارد برای فروشگاه و لانچر.
-- `android/app/src/main/res/drawable/ic_launcher_foreground.xml` — نسخهٔ برداری همان نشان برای آیکون adaptive اندروید.
-- اسکریپت سازنده: `tools/make_icons.py` (Python + Pillow).
+- `android/app/src/main/res/drawable-nodpi/musika_launcher_foreground.png` — لایهٔ شفاف foreground برای آیکون adaptive.
+- اسکریپت سازنده: `tools/make_icons.py` (Python + Pillow)، از فایل master شفاف استفاده می‌کند.
 
 هیچ لوگوی سرویس ثالث، کاور آلبوم یا فایل فونتی همراه بسته نیست.

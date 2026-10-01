@@ -40,10 +40,7 @@ class AppGraph(app: Application) {
         .build()
     val library = LibraryRepository(db)
     val downloads = DownloadRepository(db)
-    /** Real store billing is still unconfigured; debug builds get a clearly
-     *  labeled test provider so the full download flow can be exercised. */
-    val billing: BillingProvider =
-        if (BuildConfig.DEBUG) TestBillingProvider(app) else UnconfiguredBillingProvider()
+    val billing: BillingProvider = BazaarBillingProvider(app)
     val reconcileOnce = java.util.concurrent.atomic.AtomicBoolean(false)
     val requests = ConcurrentHashMap<String, ResolvedAudio>()
     val downloadRequests = ConcurrentHashMap<String, ResolvedAudio>()

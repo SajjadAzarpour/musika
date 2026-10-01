@@ -10,7 +10,8 @@ import androidx.media3.common.*
 import androidx.media3.session.*
 import ir.musika.engine.*
 import ir.musika.app.billing.PurchaseResult
-import ir.musika.app.billing.TestBillingProvider
+import ir.musika.app.billing.BillingException
+import androidx.activity.result.ActivityResultRegistry
 import ir.musika.app.storage.*
 import ir.musika.app.download.*
 import kotlinx.coroutines.*
@@ -51,8 +52,15 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val player = _player.asStateFlow()
     private val _showPlayer = MutableStateFlow(false)
     val showPlayer = _showPlayer.asStateFlow()
-    private val _premiumUntilMs = MutableStateFlow<Long?>(null)
-    val premiumUntilMs = _premiumUntilMs.asStateFlow()
+    private val _premiumActive = MutableStateFlow(false)
+    val premiumActive = _premiumActive.asStateFlow()
+    val billingConfigured = graph.billing.configured
+    private val _billingBusy = MutableStateFlow(false)
+    val billingBusy = _billingBusy.asStateFlow()
+    private val _billingMessage = MutableStateFlow("")
+    val billingMessage = _billingMessage.asStateFlow()
+    private val _subscriptionPrice = MutableStateFlow<String?>(null)
+    val subscriptionPrice = _subscriptionPrice.asStateFlow()
     private val _lyrics = MutableStateFlow<String?>(null)
     val lyrics = _lyrics.asStateFlow()
     private val _lyricsLoading = MutableStateFlow(false)
@@ -93,10 +101,6 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         }, ContextCompat.getMainExecutor(app))
         // Reconcile interrupted jobs once per process; never clear live reservations on rotation.
         viewModelScope.launch { if (graph.reconcileOnce.compareAndSet(false, true)) graph.db.music().markInterrupted() }
-        viewModelScope.launch {
-            val entitlement = graph.billing.restore()
-            _premiumUntilMs.value = entitlement.expiresAtMs?.takeIf { entitlement.active(System.currentTimeMillis()) }
-        }
         viewModelScope.launch {
             while (true) {
                 controller?.let { c ->
@@ -296,7 +300,17 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         } ?: graph.requests.values.firstOrNull {
             it.validated && PersianText.normalize(it.track.title) == PersianText.normalize(candidate.title)
         } ?: graph.resolveValidated(candidate) ?: error("NO_PLAYABLE_AUDIO")
-        val entitlement = graph.billing.restore()
+        val entitlement = try {
+            graph.billing.restore()
+        } catch (e: TimeoutCancellationException) {
+            _billingMessage.value = billingError("BILLING_TIMEOUT")
+            Entitlement()
+        } catch (e: CancellationException) { throw e }
+        catch (e: Exception) {
+            _billingMessage.value = billingError((e as? BillingException)?.code ?: "BAZAAR_UNAVAILABLE")
+            Entitlement()
+        }
+        _premiumActive.value = entitlement.active(System.currentTimeMillis())
         val job = graph.downloads.reserve(candidate, entitlement.active(System.currentTimeMillis()))
         graph.downloadRequests[job.id] = resolved
         ContextCompat.startForegroundService(
@@ -322,22 +336,59 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         AudioFiles(getApplication()).share(File(path))
     }
 
-    /** Debug builds: activate the clearly labeled test subscription. Release
-     *  builds keep the unconfigured provider and never fake a purchase. */
-    fun activatePremium() = action {
-        when (val result = graph.billing.purchaseMonthly()) {
-            is PurchaseResult.Purchased -> {
-                _premiumUntilMs.value = result.entitlement.expiresAtMs
-                _message.value = "اشتراک آزمایشی فعال شد؛ دانلود نامحدود در مدت اعتبار"
+    /** Called in the Activity lifecycle scope so a destroyed Activity never stays
+     * retained by a pending purchase. A recreated Activity restores from Bazaar. */
+    suspend fun activatePremium(registry: ActivityResultRegistry) {
+        if (_billingBusy.value) return
+        _billingBusy.value = true
+        _billingMessage.value = ""
+        try {
+            _billingMessage.value = when (val result = graph.billing.purchaseSubscription(registry)) {
+                is PurchaseResult.Purchased -> {
+                    _premiumActive.value = result.entitlement.active(System.currentTimeMillis())
+                    "اشتراک بازار تأیید شد؛ دانلود نامحدود فعال است"
+                }
+                PurchaseResult.Cancelled -> "پرداخت لغو شد"
+                PurchaseResult.NotConfigured -> "اشتراک به‌زودی در دسترس قرار می‌گیرد"
+                is PurchaseResult.Failed -> billingError(result.code)
             }
-            else -> _message.value = "پرداخت واقعی هنوز به فروشگاه متصل نشده است"
+            _message.value = _billingMessage.value
+        } finally { _billingBusy.value = false }
+    }
+
+    fun refreshSubscription(showMessage: Boolean = false) {
+        if (_billingBusy.value || !billingConfigured) return
+        _billingBusy.value = true
+        viewModelScope.launch {
+            var inventoryConfirmed = false
+            try {
+                _premiumActive.value = graph.billing.restore().active(System.currentTimeMillis())
+                inventoryConfirmed = true
+                _billingMessage.value = if (showMessage) {
+                    if (_premiumActive.value) "اشتراک بازار بازیابی شد" else "اشتراک فعالی برای این حساب پیدا نشد"
+                } else ""
+                _subscriptionPrice.value = graph.billing.subscriptionPrice()?.takeIf { it.isNotBlank() }
+            } catch (e: TimeoutCancellationException) {
+                _billingMessage.value = billingError("BILLING_TIMEOUT")
+            } catch (e: CancellationException) { throw e }
+            catch (e: Exception) {
+                _billingMessage.value = billingError((e as? BillingException)?.code ?: "BAZAAR_UNAVAILABLE")
+            } finally {
+                if (!inventoryConfirmed) _premiumActive.value = false
+                _billingBusy.value = false
+            }
         }
     }
 
-    fun deactivatePremium() = action {
-        (graph.billing as? TestBillingProvider)?.deactivate()
-        _premiumUntilMs.value = null
-        _message.value = "اشتراک آزمایشی پایان یافت؛ سهمیهٔ رایگان ۵۰ دانلود فعال شد"
+    private fun billingError(code: String): String = when (code) {
+        "BAZAAR_NOT_INSTALLED" -> "برای خرید یا بازیابی اشتراک، کافه‌بازار را نصب کن"
+        "INVALID_RSA_KEY" -> "تنظیمات پرداخت معتبر نیست؛ با پشتیبانی تماس بگیر"
+        "BILLING_TIMEOUT" -> "بازار پاسخ نداد؛ اتصال اینترنت را بررسی کن و دوباره تلاش کن"
+        "INVALID_PURCHASE" -> "اعتبار پرداخت تأیید نشد؛ با پشتیبانی تماس بگیر"
+        "SUBSCRIPTION_NOT_CONFIRMED" -> "اشتراک هنوز تأیید نشده؛ از بازیابی اشتراک استفاده کن"
+        "PURCHASE_START_FAILED" -> "صفحهٔ پرداخت باز نشد؛ بازار را به‌روز کن یا اشتراک را بازیابی کن"
+        "PURCHASE_FAILED" -> "پرداخت کامل نشد؛ دوباره تلاش کن یا اشتراک را بازیابی کن"
+        else -> "ارتباط با بازار برقرار نشد؛ اینترنت و ورود به حساب بازار را بررسی کن"
     }
 
     private fun action(block: suspend () -> Unit) { viewModelScope.launch {

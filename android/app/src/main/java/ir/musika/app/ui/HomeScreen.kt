@@ -23,8 +23,7 @@ import ir.musika.app.MainViewModel
 fun HomeScreen(vm: MainViewModel) {
     val tracks by vm.tracks.collectAsStateWithLifecycle(initialValue = emptyList())
     val freeUsed by vm.freeUsed.collectAsStateWithLifecycle(initialValue = 0)
-    val premiumUntilMs by vm.premiumUntilMs.collectAsStateWithLifecycle()
-    val premiumActive = (premiumUntilMs ?: 0L) > System.currentTimeMillis()
+    val premiumActive by vm.premiumActive.collectAsStateWithLifecycle()
     LazyColumn(
         Modifier.fillMaxSize(),
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp),

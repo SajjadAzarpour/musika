@@ -4,6 +4,7 @@ import android.Manifest
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.viewModels
 import androidx.activity.compose.setContent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -40,18 +41,21 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.Lifecycle
 import ir.musika.app.ui.*
 
 class MainActivity : ComponentActivity() {
+    private val mainViewModel: MainViewModel by viewModels()
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { MusikaRoot() }
+        setContent { MusikaRoot(mainViewModel) }
     }
 }
 
 @Composable
-fun MusikaRoot(vm: MainViewModel = viewModel()) {
+fun MusikaRoot(vm: MainViewModel) {
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { vm.refreshSubscription() }
     var tab by rememberSaveable { mutableIntStateOf(0) }
     val player by vm.player.collectAsStateWithLifecycle()
     val showPlayer by vm.showPlayer.collectAsStateWithLifecycle()

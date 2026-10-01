@@ -19,14 +19,13 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ir.musika.app.MainViewModel
-import java.text.DateFormat
-import java.util.Date
 
 @Composable
 fun SettingsScreen(vm: MainViewModel) {
     val freeUsed by vm.freeUsed.collectAsStateWithLifecycle(initialValue = 0)
-    val premiumUntilMs by vm.premiumUntilMs.collectAsStateWithLifecycle()
-    val premiumActive = (premiumUntilMs ?: 0L) > System.currentTimeMillis()
+    val premiumActive by vm.premiumActive.collectAsStateWithLifecycle()
+    val billingBusy by vm.billingBusy.collectAsStateWithLifecycle()
+    val billingMessage by vm.billingMessage.collectAsStateWithLifecycle()
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -52,16 +51,12 @@ fun SettingsScreen(vm: MainViewModel) {
                             }
                             Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text("موزیکا پلاس", style = MaterialTheme.typography.titleLarge)
-                                Text("موسیقی، بدون محدودیت", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                                Text("طرح مناسب خودت را انتخاب کن", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                             }
                         }
                     }
-                    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text("۹۰٬۰۰۰ تومان", style = MaterialTheme.typography.headlineSmall, color = Accent)
-                        Text("در ماه", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
-                    }
-                    Text("دانلود نامحدود در مدت اعتبار اشتراک؛ سهمیهٔ رایگان: ۵۰ آهنگ یکتا",
-                        style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    MonthlySubscriptionPlans()
+                    HorizontalDivider(color = Border)
                     if (premiumActive) {
                         Surface(
                             shape = CardShape,
@@ -70,16 +65,12 @@ fun SettingsScreen(vm: MainViewModel) {
                         ) {
                             Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                 Text("اشتراک فعال است", style = MaterialTheme.typography.titleMedium, color = Accent)
-                                Text("حالت آزمایشی — بدون پرداخت واقعی", style = MaterialTheme.typography.labelSmall, color = Accent.copy(alpha = 0.85f))
+                                Text("تأییدشده توسط کافه‌بازار", style = MaterialTheme.typography.labelSmall, color = Accent.copy(alpha = 0.85f))
                                 Text(
-                                    "تا تاریخ " + DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(premiumUntilMs!!)) +
-                                        " دانلود نامحدود داری؛ فایل‌های قبلی پس از پایان اشتراک حذف نمی‌شوند.",
+                                    "در مدت اعتبار اشتراک دانلود نامحدود داری؛ فایل‌های قبلی پس از پایان اشتراک حذف نمی‌شوند.",
                                     style = MaterialTheme.typography.bodySmall, color = TextSecondary,
                                 )
                             }
-                        }
-                        OutlinedButton(onClick = vm::deactivatePremium, Modifier.fillMaxWidth(), shape = ButtonShape) {
-                            Text("پایان اشتراک آزمایشی")
                         }
                     } else {
                         val progress by animateFloatAsState(
@@ -96,11 +87,16 @@ fun SettingsScreen(vm: MainViewModel) {
                             Modifier.fillMaxWidth().height(5.dp).clip(CircleShape),
                             color = Accent, trackColor = SurfaceElevated,
                         )
-                        Button(onClick = vm::activatePremium, Modifier.fillMaxWidth(), shape = ButtonShape) {
-                            Text("فعال‌سازی اشتراک (آزمایشی — بدون پرداخت)")
-                        }
-                        Text("در نسخهٔ آزمایشی، اشتراک بدون اتصال به فروشگاه فعال می‌شود تا حالت کامل قابل تست باشد. پرداخت واقعی پس از اتصال فروشگاه رسمی جایگزین می‌شود.",
+                        Text("فعلاً می‌توانی از سهمیهٔ رایگان ۵۰ آهنگ یکتا استفاده کنی.",
                             style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    }
+                    OutlinedButton(onClick = { vm.refreshSubscription(showMessage = true) },
+                        modifier = Modifier.fillMaxWidth(), shape = ButtonShape,
+                        enabled = vm.billingConfigured && !billingBusy) {
+                        Text(if (billingBusy) "در حال بررسی اشتراک…" else "بازیابی اشتراک بازار")
+                    }
+                    if (billingMessage.isNotBlank()) {
+                        Text(billingMessage, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
                     }
                 }
             }

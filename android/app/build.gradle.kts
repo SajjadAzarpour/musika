@@ -1,9 +1,24 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     kotlin("android")
     kotlin("kapt")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+
+val releaseSigningProperties = Properties().apply {
+    val propertiesFile = rootProject.file("keystore/signing.properties")
+    if (propertiesFile.isFile) {
+        propertiesFile.inputStream().use { load(it) }
+    }
+}
+
+val bazaarProperties = Properties().apply {
+    rootProject.file("bazaar.properties").takeIf { it.isFile }?.inputStream()?.use { load(it) }
+}
+fun buildConfigString(value: String) = "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "\\r") + "\""
+
 android {
     namespace = "ir.musika.app"
     compileSdk = 36
@@ -11,10 +26,27 @@ android {
         applicationId = "ir.musika.app"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "0.1.0-foundation"
+        versionCode = 4
+        versionName = "0.1.3-foundation"
+        buildConfigField("String", "BAZAAR_RSA_PUBLIC_KEY", buildConfigString(bazaarProperties.getProperty("rsaPublicKey", "").trim()))
+        buildConfigField("String", "BAZAAR_SUBSCRIPTION_PRODUCT_ID", buildConfigString(bazaarProperties.getProperty("subscriptionProductId", "").trim()))
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         javaCompileOptions { annotationProcessorOptions { arguments["room.schemaLocation"] = "$projectDir/schemas" } }
+    }
+    signingConfigs {
+        create("release") {
+            releaseSigningProperties.getProperty("storeFile")?.let { storeFile = rootProject.file(it) }
+            storeType = releaseSigningProperties.getProperty("storeType")
+            storePassword = releaseSigningProperties.getProperty("storePassword")
+            keyAlias = releaseSigningProperties.getProperty("keyAlias")
+            keyPassword = releaseSigningProperties.getProperty("keyPassword")
+        }
+    }
+    buildTypes {
+        getByName("release") {
+            signingConfig = signingConfigs.getByName("release")
+            isMinifyEnabled = false
+        }
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
@@ -22,6 +54,7 @@ android {
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
 }
 dependencies {
+    implementation("com.github.cafebazaar.Poolakey:poolakey:2.2.0")
     implementation(project(":engine"))
     implementation(platform("androidx.compose:compose-bom:2024.10.00"))
     implementation("androidx.compose.animation:animation")

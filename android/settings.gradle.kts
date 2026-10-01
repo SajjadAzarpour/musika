@@ -18,6 +18,10 @@ dependencyResolutionManagement {
             maven { url = uri("http://127.0.0.1:8899/central/") }
         }
         google(); mavenCentral()
+        maven {
+            url = uri("https://jitpack.io")
+            content { includeGroup("com.github.cafebazaar.Poolakey") }
+        }
     }
 }
 rootProject.name = "Musika"
