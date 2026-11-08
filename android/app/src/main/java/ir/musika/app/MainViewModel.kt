@@ -38,6 +38,12 @@ enum class SearchOutcome { IDLE, SEARCHING, COMPLETE, EMPTY, FAILED, STOPPED }
 
 data class DownloadQuotaPrompt(val productId: String?, val limit: Int, val used: Int, val reserved: Int)
 
+data class HomeNewMusicState(
+    val tracks: List<TrackCandidate> = emptyList(),
+    val loading: Boolean = false,
+    val failed: Boolean = false,
+)
+
 class MainViewModel(app: Application) : AndroidViewModel(app) {
     val graph = (app as MusikaApplication).graph
     private val _downloadQuotaPrompt = MutableStateFlow<DownloadQuotaPrompt?>(null)
@@ -105,6 +111,9 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     private val _preparingDownloads = MutableStateFlow<Map<String, TrackCandidate>>(emptyMap())
     val preparingDownloads = _preparingDownloads.asStateFlow()
 
+    private val _homeNewMusic = MutableStateFlow(HomeNewMusicState())
+    val homeNewMusic = _homeNewMusic.asStateFlow()
+
     private fun preparingDownload(track: TrackCandidate, work: suspend () -> Unit) {
         if (_preparingDownloads.value.values.any { SearchResultGrouping.sameResult(it, track) }) return
         _preparingDownloads.update { it + (track.provisionalId to track) }
@@ -152,6 +161,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
     val lyricsLoading = _lyricsLoading.asStateFlow()
 
     private var searchJob: Job? = null
+    private var homeNewMusicJob: Job? = null
+    private var homeNewMusicGeneration = 0
+    private var homeNewMusicRequested = false
+    private var previousHomeNewMusicSourceId: String? = null
+    private val recentlyShownHomeNewMusic = mutableListOf<TrackCandidate>()
     private var playbackJob: Job? = null
     private var lyricsJob: Job? = null
     private var positionJob: Job? = null
@@ -262,6 +276,79 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         startPagedSearch(term, lyricsOnly = false)
     }
 
+    fun refreshHomeNewMusic(force: Boolean = false) {
+        if (_homeNewMusic.value.loading) return
+        if (!force && homeNewMusicRequested) return
+        homeNewMusicRequested = true
+        val generation = ++homeNewMusicGeneration
+        homeNewMusicJob?.cancel()
+        _homeNewMusic.update { it.copy(loading = true, failed = false) }
+
+        val liveSourceIds = graph.sources.filterIsInstance<LatestMusicSource>().map { it.id }.shuffled().toMutableList()
+        if (liveSourceIds.size > 1 && liveSourceIds.first() == previousHomeNewMusicSourceId) {
+            val replacementIndex = kotlin.random.Random.nextInt(1, liveSourceIds.size)
+            val first = liveSourceIds[0]
+            liveSourceIds[0] = liveSourceIds[replacementIndex]
+            liveSourceIds[replacementIndex] = first
+        }
+        previousHomeNewMusicSourceId = liveSourceIds.firstOrNull()
+        val allSourceIds = (liveSourceIds + graph.sources.map { it.id }.filterNot { it in liveSourceIds })
+        val sourceCount = liveSourceIds.size
+        val batchSize = 20
+        val query = listOf("آهنگ جدید", "موزیک جدید", "تک آهنگ جدید").random()
+        val chosen = mutableListOf<TrackCandidate>()
+        val chosenSources = mutableSetOf<String>()
+
+        homeNewMusicJob = viewModelScope.launch {
+            try {
+                var offset = 0
+                while (offset < sourceCount && chosen.size < 10 && generation == homeNewMusicGeneration) {
+                    val limit = minOf(batchSize, sourceCount - offset)
+                    graph.search.latestFromSites(
+                        query = query,
+                        orderedSourceIds = allSourceIds,
+                        sourceOffset = offset,
+                        sourceLimit = limit,
+                        candidatesPerSource = 1,
+                        perSourceTimeoutMs = 9_000,
+                        pageTimeoutMs = 25_000,
+                        concurrencyOverride = activeSearchConcurrency().coerceAtMost(4),
+                        acceptCandidate = { track ->
+                            track.sourceId !in chosenSources &&
+                                recentlyShownHomeNewMusic.none { SearchResultGrouping.sameResult(it, track) } &&
+                                chosen.none { SearchResultGrouping.sameResult(it, track) }
+                        },
+                    ).takeWhile { event ->
+                        if (generation != homeNewMusicGeneration) return@takeWhile false
+                        if (event is SearchEvent.Playable) {
+                            val track = event.audio.track
+                            val alreadyShown = recentlyShownHomeNewMusic.any { SearchResultGrouping.sameResult(it, track) }
+                            val alreadyInBatch = chosen.any { SearchResultGrouping.sameResult(it, track) }
+                            if (track.sourceId !in chosenSources && !alreadyShown && !alreadyInBatch) {
+                                chosenSources += track.sourceId
+                                chosen += track
+                                _homeNewMusic.value = HomeNewMusicState(tracks = chosen.toList(), loading = true)
+                            }
+                        }
+                        chosen.size < 10
+                    }.collect()
+                    offset += limit
+                }
+                if (generation == homeNewMusicGeneration) {
+                    recentlyShownHomeNewMusic += chosen
+                    while (recentlyShownHomeNewMusic.size > 60) recentlyShownHomeNewMusic.removeAt(0)
+                    _homeNewMusic.value = HomeNewMusicState(tracks = chosen.toList(), failed = chosen.isEmpty())
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (generation == homeNewMusicGeneration) {
+                    _homeNewMusic.value = HomeNewMusicState(tracks = chosen.toList(), failed = chosen.isEmpty())
+                }
+            }
+        }
+    }
+
     private fun startPagedSearch(term: String, lyricsOnly: Boolean) {
         val generation = ++searchGeneration
         searchJob?.cancel()
@@ -368,10 +455,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
             ).collect { event ->
                 if (generation != searchGeneration) return@collect
                 when (event) {
-                    is SearchEvent.Candidate -> {
-                        if (seenSearchResultIds.add(event.track.provisionalId) && alternateSearchResults.size < maxSearchResults) {
-                            alternateSearchResults = alternateSearchResults + event.track
-                            _scores.update { it + (event.track.provisionalId to event.score) }
+                    is SearchEvent.Playable -> {
+                        val track = event.audio.track
+                        if (seenSearchResultIds.add(track.provisionalId) && alternateSearchResults.size < maxSearchResults) {
+                            alternateSearchResults = alternateSearchResults + track
+                            _scores.update { it + (track.provisionalId to event.score) }
                             _results.value = SearchResultGrouping.collapse(alternateSearchResults)
                         }
                     }
@@ -416,17 +504,11 @@ class MainViewModel(app: Application) : AndroidViewModel(app) {
         val saved = graph.library.downloadedTrack(candidate)
         if (saved != null)
             return ResolvedAudio(candidate.copy(coverUrl = candidate.coverUrl ?: saved.coverUrl), Uri.fromFile(File(saved.localPath!!)).toString(), validated = true)
-        // Prefer an already resolved+validated link of this exact result…
-        graph.requests.values.firstOrNull {
-            it.track.provisionalId == candidate.provisionalId && it.validated && !it.url.startsWith("file:")
-        }?.let { return it }
-        // …then a validated alternative with matching singer, title and version.
-        graph.requests.values.firstOrNull {
-            it.validated && !it.url.startsWith("file:") && SearchResultGrouping.sameResult(it.track, candidate)
-        }?.let { return it }
+        graph.cachedAudio(candidate)?.let { return it }
         val options = listOf(candidate) + alternateSearchResults.filter {
             it.provisionalId != candidate.provisionalId && SearchResultGrouping.sameResult(it, candidate)
         }.take(3)
+        options.forEach { graph.cachedAudio(it)?.let { cached -> return cached } }
         for (option in options) {
             try { graph.resolveValidated(option)?.let { return it } }
             catch (e: CancellationException) { throw e }

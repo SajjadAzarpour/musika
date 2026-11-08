@@ -96,6 +96,7 @@ class AppGraph(app: Application) {
     val reconcileOnce = java.util.concurrent.atomic.AtomicBoolean(false)
     val requests = ConcurrentHashMap<String, ResolvedAudio>()
     val downloadRequests = ConcurrentHashMap<String, ResolvedAudio>()
+    private val validatedAudio = ValidatedAudioCache()
     val demo = DemoSource()
     val sources: List<MusicSource> = listOf(demo) + liveSites.map { site ->
         val host = java.net.URI(site.base).host
@@ -115,21 +116,33 @@ class AppGraph(app: Application) {
             HtmlMusicSource(spec, http)
         }
     }
+    private val mediaHttp = ConcurrentHashMap<String, SafeHttp>()
     private val audioValidator = AudioValidator { audio ->
-        SafeHttp(NetworkScope(audio.allowedHosts, audio.allowedHosts))
+        mediaHttp.computeIfAbsent(audio.track.sourceId) {
+            // Match playback/download, which do not inherit a page's cookie session.
+            SafeHttp(NetworkScope(audio.allowedHosts, audio.allowedHosts), retainCookies = false)
+        }
     }
-    val search = SearchCoordinator(sources, validate = { audio ->
-        if (audio.url == "asset:///demo.wav") audio.copy(validated = true, mimeType = "audio/wav")
-        else audioValidator.validate(audio)
-    })
+    val search = SearchCoordinator(sources, validate = ::validateAudio, cachedAudio = validatedAudio::get)
 
-    /** Resolve + probe-validate a candidate on demand (play/download of a result
-     *  that the coordinator did not already resolve). */
+    fun cachedAudio(candidate: TrackCandidate): ResolvedAudio? = validatedAudio.get(candidate)
+
+    private suspend fun validateAudio(audio: ResolvedAudio): ResolvedAudio? {
+        val checked = if (audio.track.sourceId == demo.id && audio.url == "asset:///demo.wav")
+            audio.copy(validated = true, mimeType = "audio/wav")
+        else audioValidator.validate(audio)
+        checked?.let(validatedAudio::put)
+        return checked
+    }
+
+    /** Reuse a recent probe, or recheck an older saved/search result on demand. */
     suspend fun resolveValidated(candidate: TrackCandidate): ResolvedAudio? {
-        if (candidate.sourceId == demo.id) return demo.resolve(candidate).firstOrNull()
+        cachedAudio(candidate)?.let { return it }
         val source = sources.firstOrNull { it.id == candidate.sourceId } ?: return null
-        for (option in source.resolve(candidate)) {
-            audioValidator.validate(option)?.let { return it }
+        for (option in source.resolve(candidate).take(3)) {
+            try { validateAudio(option)?.let { return it } }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (e: Exception) { /* A failed quality may have a working alternative. */ }
         }
         return null
     }

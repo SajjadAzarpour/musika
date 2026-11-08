@@ -46,6 +46,19 @@ class VerifiedSubscriptionPolicyTest {
         assertFalse(policy.entitlement(listOf(purchase.copy(productId = "_30_ultra", purchaseState = PurchaseState.REFUNDED)), 100_000).active(100_000))
     }
 
+    @Test fun ultraUsesExactBazaarProductIdAndWinsOverLowerTiers() {
+        val ultraId = "_30_ultra"
+        val ultra = requireNotNull(planForProduct(ultraId))
+        assertEquals("اولترا", ultra.title)
+        assertEquals(4, ultra.level)
+        assertTrue(canPurchasePlan(ultra, planForLevel(3)))
+        assertFalse(canPurchasePlan(ultra, ultra))
+        val entitlement = policy.entitlement(listOf(purchase,
+            purchase.copy(productId = "_30_high"), purchase.copy(productId = ultraId)), 100_000)
+        assertEquals(ultraId, entitlement.productId)
+        assertEquals(4, entitlement.level)
+    }
+
     @Test fun presentationBenefitsMatchAllFourEntitlementTiers() {
         assertEquals(productIds, monthlySubscriptionPlans.map { it.productId }.toSet())
         monthlySubscriptionPlans.forEachIndexed { index, plan ->

@@ -42,18 +42,20 @@ fun HomeScreen(vm: MainViewModel, onSearch: (String) -> Unit, onLibrary: (Int) -
     val preparing by vm.preparingDownloads.collectAsStateWithLifecycle()
     val premiumActive by vm.premiumActive.collectAsStateWithLifecycle()
     val entitlement by vm.subscriptionEntitlement.collectAsStateWithLifecycle()
+    val newMusic by vm.homeNewMusic.collectAsStateWithLifecycle()
     val activePlan = if (premiumActive) planForProduct(entitlement.productId) else null
     val playbackFlow = remember(vm) { vm.player.map { it.candidate?.provisionalId to it.preparingId }.distinctUntilChanged() }
     val playback by playbackFlow.collectAsStateWithLifecycle(initialValue = null to null)
     var menuTrack by remember { mutableStateOf<TrackCandidate?>(null) }
     var playlistTrack by remember { mutableStateOf<TrackCandidate?>(null) }
-    val offlineMatches = remember(recent, favorites, offline) {
+    val offlineMatches = remember(recent, favorites, offline, newMusic.tracks) {
         val byId = offline.associateBy { it.id }
-        (recent.take(12) + favorites.take(5).map { it.candidate() } + offline.take(4).map { it.candidate() }).associate { track ->
+        (recent.take(12) + favorites.take(5).map { it.candidate() } + offline.take(4).map { it.candidate() } + newMusic.tracks).associate { track ->
             track.provisionalId to (byId[track.provisionalId] ?: offline.firstOrNull { SearchResultGrouping.sameResult(it.candidate(), track) })
         }
     }
     val jobsByTrack = remember(jobs) { jobs.asReversed().associateBy { it.trackId } }
+    LaunchedEffect(vm) { vm.refreshHomeNewMusic() }
     val quickActions: @Composable (TrackCandidate) -> Unit = { track ->
         val entity = offlineMatches[track.provisionalId]
         SongQuickActions(vm, track, jobsByTrack[entity?.id ?: track.provisionalId],
@@ -138,6 +140,59 @@ fun HomeScreen(vm: MainViewModel, onSearch: (String) -> Unit, onLibrary: (Int) -
                             quickActions(track)
                         }
                     }
+                }
+            }
+        }
+        item {
+            SectionHeader("تازه‌های موسیقی", action = {
+                IconAction(
+                    label = "تازه‌سازی آهنگ‌ها",
+                    icon = Icons.Rounded.Refresh,
+                    onClick = { vm.refreshHomeNewMusic(force = true) },
+                    enabled = !newMusic.loading,
+                    busy = newMusic.loading,
+                    tint = Accent,
+                )
+            })
+        }
+        if (newMusic.tracks.isNotEmpty()) item {
+            LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                items(newMusic.tracks.take(10), key = { "new:${it.provisionalId}" }) { track ->
+                    Column(Modifier.width(138.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Column(Modifier.clickable { vm.play(track) }, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Box {
+                                TrackCover(track.coverUrl, 138.dp)
+                                if (offlineMatches[track.provisionalId] != null) {
+                                    Icon(Icons.Rounded.DownloadForOffline, "دانلودشده", tint = Accent,
+                                        modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp)
+                                            .background(SurfaceColor, CircleShape).padding(4.dp).size(18.dp))
+                                }
+                            }
+                            Text(displayTitle(track.title), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                style = MaterialTheme.typography.titleMedium)
+                            artistNameForDisplay(track.artist)?.let { artist ->
+                                Text(artist, color = TextSecondary, maxLines = 1, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                        quickActions(track)
+                    }
+                }
+            }
+        } else if (newMusic.loading) item {
+            Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.Center) {
+                CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp, color = Accent)
+                Spacer(Modifier.width(10.dp))
+                Text("در حال پیدا کردن آهنگ‌های تازه", style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            }
+        } else if (newMusic.failed) item {
+            Surface(onClick = { vm.refreshHomeNewMusic(force = true) }, shape = CardShape,
+                color = SurfaceElevated, border = androidx.compose.foundation.BorderStroke(1.dp, Border)) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Icon(Icons.Rounded.MusicNote, null, tint = TextSecondary)
+                    Text("فعلاً آهنگی پیدا نشد", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+                    Icon(Icons.Rounded.Refresh, "تلاش دوباره", tint = Accent)
                 }
             }
         }

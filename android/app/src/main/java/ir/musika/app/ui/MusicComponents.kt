@@ -34,6 +34,7 @@ import ir.musika.app.R
 import ir.musika.app.artistNameForDisplay
 import ir.musika.app.storage.DownloadEntity
 import ir.musika.engine.SearchResultGrouping
+import ir.musika.engine.PersianText
 import ir.musika.engine.TrackCandidate
 
 @Composable
@@ -77,40 +78,53 @@ data class DiscoverCategory(
     val imageRes: Int,
     val searchQueries: List<String>,
 ) {
-    init { require(searchQueries.size == 30 && searchQueries.distinct().size == 30) }
+    init {
+        val normalizedQueries = searchQueries.map(PersianText::normalize)
+        require(searchQueries.size == 30 && normalizedQueries.distinct().size == 30)
+        require(normalizedQueries.all { query -> query.isNotBlank() && PersianText.tokens(query).size <= 4 })
+    }
 }
 
-private fun moodQueries(topics: List<String>, templates: List<String>): List<String> =
-    templates.flatMap { template -> topics.map { template.replace("{topic}", it) } }
+/** Three compact searches per singer/topic keep the site search focused. */
+private fun moodQueries(topics: List<String>): List<String> = topics.flatMap { topic ->
+    listOf(topic, "آهنگ $topic", "موزیک $topic")
+}
+
+private fun remixQueries(artists: List<String>): List<String> = artists.flatMap { artist ->
+    listOf("ریمیکس $artist", "ریمیکس شاد $artist", "ریمیکس جدید $artist")
+}
 
 val discoverCategories = listOf(
     DiscoverCategory("پاپ ایرانی", Color(0xFFB12C6B), Icons.Rounded.Mic, R.drawable.mood_pop_iranian,
-        moodQueries(listOf("محسن یگانه", "بهنام بانی", "ماکان بند", "علی یاسینی", "اشوان", "حامیم", "بابک جهانبخش", "مهدی احمدوند", "آرون افشار", "گرشا رضایی"),
-            listOf("آهنگ جدید {topic}", "بهترین آهنگ‌های {topic}", "ترانه‌های محبوب {topic}"))),
+        moodQueries(listOf("محسن یگانه", "بهنام بانی", "ماکان بند", "علی یاسینی", "اشوان", "حامیم", "بابک جهانبخش", "مهدی احمدوند", "آرون افشار", "گرشا رضایی"))),
     DiscoverCategory("خاطره‌بازی", Color(0xFF7355B6), Icons.Rounded.Album, R.drawable.mood_nostalgia,
-        moodQueries(listOf("معین", "داریوش", "ابی", "گوگوش", "هایده", "مهستی", "فریدون فروغی", "فرهاد", "ویگن", "حبیب"),
-            listOf("آهنگ قدیمی {topic}", "ترانه خاطره‌انگیز {topic}", "آهنگ ماندگار {topic}"))),
+        moodQueries(listOf("معین", "داریوش", "ابی", "گوگوش", "هایده", "مهستی", "فریدون فروغی", "فرهاد", "ویگن", "حبیب"))),
     DiscoverCategory("آرام و عاشقانه", Color(0xFF176C74), Icons.Rounded.Favorite, R.drawable.mood_romantic,
-        moodQueries(listOf("رضا بهرام", "احسان خواجه‌امیری", "روزبه بمانی", "محمد علیزاده", "حمید هیراد", "راغب", "مسیح و آرش", "شهاب رمضان", "علیرضا طلیسچی", "حامیم"),
-            listOf("آهنگ عاشقانه {topic}", "ترانه آرام {topic}", "آهنگ احساسی {topic}"))),
+        moodQueries(listOf("رضا بهرام", "احسان خواجه‌امیری", "روزبه بمانی", "محمد علیزاده", "حمید هیراد", "راغب", "مسیح و آرش", "شهاب رمضان", "علیرضا طلیسچی", "حامیم"))),
     DiscoverCategory("ریمیکس", Color(0xFFC65A19), Icons.Rounded.Headphones, R.drawable.mood_remix,
-        moodQueries(listOf("ایرانی", "محسن یگانه", "ماکان بند", "بهنام بانی", "ریمیکس شاد", "ریمیکس جدید", "دی‌جی سروش", "دی‌جی تبا", "پاپ فارسی", "آهنگ‌های ترند"),
-            listOf("ریمیکس {topic}", "ریمیکس شاد {topic}", "ریمیکس جدید {topic}"))),
+        remixQueries(listOf("محسن یگانه", "ماکان بند", "بهنام بانی", "شادمهر", "علی یاسینی", "اشوان", "حامیم", "سینا درخشنده", "مهدی احمدوند", "ابی"))),
     DiscoverCategory("بی‌کلام", Color(0xFF54826A), Icons.Rounded.GraphicEq, R.drawable.mood_instrumental,
-        moodQueries(listOf("سنتور ایرانی", "سه‌تار", "تار ایرانی", "پیانو ایرانی", "گیتار آرام", "ویولن ایرانی", "نی ایرانی", "فلوت آرام", "موسیقی متن ایرانی", "موسیقی عرفانی"),
-            listOf("موسیقی بی‌کلام {topic}", "قطعه بی‌کلام {topic}", "موسیقی آرام {topic}"))),
+        moodQueries(listOf("بیژن مرتضوی", "انوشیروان روحانی", "ناصر چشم‌آذر", "مجید انتظامی", "فریدون شهبازیان", "فرهاد فخرالدینی", "همایون خرم", "پرویز یاحقی", "احمد پژمان", "کیهان کلهر"))),
     DiscoverCategory("موسیقی سنتی", Color(0xFF9C6B21), Icons.Rounded.MusicNote, R.drawable.mood_traditional,
-        moodQueries(listOf("محمدرضا شجریان", "همایون شجریان", "شهرام ناظری", "علیرضا قربانی", "سالار عقیلی", "کیهان کلهر", "حسین علیزاده", "پرویز مشکاتیان", "گروه دستان", "موسیقی دستگاهی"),
-            listOf("آواز سنتی {topic}", "موسیقی اصیل ایرانی {topic}", "آهنگ سنتی {topic}"))),
+        moodQueries(listOf("محمدرضا شجریان", "همایون شجریان", "شهرام ناظری", "علیرضا قربانی", "سالار عقیلی", "کیهان کلهر", "حسین علیزاده", "پرویز مشکاتیان", "عبدالوهاب شهیدی", "محمدرضا لطفی"))),
     DiscoverCategory("محلی ایرانی", Color(0xFF408080), Icons.Rounded.Explore, R.drawable.mood_local,
-        moodQueries(listOf("کردی", "لری", "مازندرانی", "ترکی آذری", "گیلکی", "بندری", "بلوچی", "بختیاری", "خراسانی", "ترکمنی"),
-            listOf("آهنگ محلی {topic}", "موسیقی محلی {topic}", "خوانندگان محلی {topic}"))),
+        moodQueries(listOf("ناصر رزازی", "حسین صفامنش", "مظهر خالقی", "حسن زیرک", "عثمان هورامی", "رحیم شهریاری", "علی پرمهر", "امید جهان", "محمود جهان", "علی تکتا"))),
     DiscoverCategory("رپ فارسی", Color(0xFF345995), Icons.Rounded.GraphicEq, R.drawable.mood_rap,
-        moodQueries(listOf("یاس", "هیچکس", "بهرام", "رضا پیشرو", "شایع", "حصین", "سورنا", "عرفان", "زدبازی", "فدایی"),
-            listOf("رپ فارسی {topic}", "آهنگ‌های رپ {topic}", "ترک‌های {topic}"))),
+        moodQueries(listOf("حصین", "سورنا", "بهزاد لیتو", "فدایی", "سینا ساعی", "پوتک", "شایع", "هیچکس", "عرفان", "بهرام"))),
     DiscoverCategory("شاد و پرانرژی", Color(0xFFB55834), Icons.Rounded.Bolt, R.drawable.mood_party,
-        moodQueries(listOf("بهنام بانی", "شهرام شب‌پره", "سینا درخشنده", "مهدی جهانی", "ایوان بند", "آرون افشار", "پازل بند", "محسن ابراهیم‌زاده", "فرزاد فرزین", "ساسی"),
-            listOf("آهنگ شاد {topic}", "موسیقی پرانرژی {topic}", "ترانه برای مهمانی {topic}"))),
+        moodQueries(listOf("بهنام بانی", "شهرام شب‌پره", "سینا درخشنده", "مهدی جهانی", "ایوان بند", "آرون افشار", "پازل بند", "محسن ابراهیم‌زاده", "فرزاد فرزین", "ساسی"))),
+    DiscoverCategory("غمگین و دلتنگ", Color(0xFF5C527A), Icons.Rounded.Cloud, R.drawable.mood_romantic,
+        moodQueries(listOf("محسن چاوشی", "شادمهر عقیلی", "علی یاسینی", "رضا بهرام", "احسان خواجه‌امیری", "روزبه بمانی", "مهدی احمدوند", "حامیم", "محسن یگانه", "داریوش"))),
+    DiscoverCategory("شب و جاده", Color(0xFF27425F), Icons.Rounded.Nightlight, R.drawable.mood_nostalgia,
+        moodQueries(listOf("ابی", "داریوش", "سیاوش قمیشی", "فرهاد", "فرزاد فرزین", "رضا صادقی", "محسن چاوشی", "شادمهر عقیلی", "بنیامین بهادری", "محمد اصفهانی"))),
+    DiscoverCategory("فیلم و سریال", Color(0xFF66503B), Icons.Rounded.LocalMovies, R.drawable.mood_traditional,
+        moodQueries(listOf("مجید انتظامی", "ناصر چشم‌آذر", "فریدون شهبازیان", "بابک بیات", "فرهاد فخرالدینی", "همایون خرم", "انوشیروان روحانی", "احمد پژمان", "لوریس چکناواریان", "پرویز یاحقی"))),
+    DiscoverCategory("دههٔ ۸۰ و ۹۰", Color(0xFF71505F), Icons.Rounded.AutoAwesome, R.drawable.mood_nostalgia,
+        moodQueries(listOf("شادمهر عقیلی", "بنیامین بهادری", "احسان خواجه‌امیری", "محسن یگانه", "رضا صادقی", "فرزاد فرزین", "مهدی احمدوند", "بابک جهانبخش", "علی لهراسبی", "محسن چاوشی"))),
+    DiscoverCategory("بندری و رقص", Color(0xFF9E4D32), Icons.Rounded.Celebration, R.drawable.mood_party,
+        moodQueries(listOf("امید جهان", "شهرام شب‌پره", "اندی", "منصور", "لیلا فروهر", "ساسی", "عارف", "محمود جهان", "حسن شمایلی", "رضا نظری"))),
+    DiscoverCategory("موسیقی کردی", Color(0xFF416254), Icons.Rounded.Explore, R.drawable.mood_local,
+        moodQueries(listOf("ناصر رزازی", "حسین صفامنش", "مظهر خالقی", "حسن زیرک", "عثمان هورامی", "علی‌اصغر کردستانی", "شهرام ناظری", "کامکارها", "جمال رضایی", "علی اکبری"))),
 )
 
 @Composable
@@ -155,6 +169,7 @@ fun DiscoverGrid(onSearch: (String) -> Unit) {
                     val interaction = remember { MutableInteractionSource() }
                     DiscoverMoodCard(category, onSearch, Modifier.weight(1f), 112.dp)
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f).height(112.dp))
             }
         }
     }

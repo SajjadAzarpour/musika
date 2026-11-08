@@ -23,7 +23,7 @@ data class HtmlSourceSpec(
     val mediaHosts: Set<String> = emptySet(),
     val enabled: Boolean = false
 )
-class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHttp) : MusicSource, LyricsSearchSource {
+class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHttp) : LatestMusicSource, LyricsSearchSource {
     override val id = spec.id
     override suspend fun search(query: String): List<TrackCandidate> {
         require(spec.enabled) { "Source has not been explicitly enabled" }
@@ -38,6 +38,18 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
             .sortedByDescending { it.second }
             .take(12)
             .map { it.first }
+    }
+
+    override suspend fun searchLatest(query: String): List<TrackCandidate> {
+        require(spec.enabled) { "Source has not been explicitly enabled" }
+        require(spec.searchTemplate.count { it == '{' } == 1 && "{query}" in spec.searchTemplate)
+        val cleanQuery = PersianText.normalize(query).take(240)
+        require(cleanQuery.isNotBlank()) { "Discovery query must not be blank" }
+        val address = spec.searchTemplate.replace("{query}", encodeQuery(cleanQuery))
+        val result = http.get(address)
+        require(result.status == 200) { "HTTP ${result.status}" }
+        return parseSearch(Jsoup.parse(result.text(), result.finalUrl), id, spec.resultSelector, http.scope.allHosts)
+            .take(12)
     }
     override suspend fun resolve(candidate: TrackCandidate): List<ResolvedAudio> {
         require(candidate.sourceId == id)
@@ -152,21 +164,5 @@ class HtmlMusicSource(private val spec: HtmlSourceSpec, private val http: SafeHt
             if (lines.size < 2) return null
             return lines.joinToString("\n").take(8000)
         }
-    }
-}
-
-class AudioValidator(private val httpFor: (ResolvedAudio) -> SafeHttp) {
-    suspend fun validate(audio: ResolvedAudio): ResolvedAudio? {
-        if (audio.expiresAtEpochMs != null && audio.expiresAtEpochMs <= System.currentTimeMillis()) return null
-        val result = httpFor(audio).get(audio.url, maxBytes = 4096,
-            headers = audio.requestHeaders + ("Range" to "bytes=0-4095"), media = true)
-        if (result.status !in setOf(200,206)) return null
-        val mime = result.headers["Content-Type"]?.substringBefore(';')?.trim()?.lowercase()
-        if (mime?.contains("html") == true || mime?.contains("json") == true) return null
-        val extension = AudioSniffer.extension(result.bytes) ?: return null
-        // MP4/Ogg containers require a deeper audio-track check; do not claim certainty here.
-        if (extension in setOf("m4a", "ogg")) return null
-        return audio.copy(url = result.finalUrl, mimeType = mime, validated = true,
-            acceptsRanges = result.status == 206 || result.headers["Accept-Ranges"] == "bytes")
     }
 }

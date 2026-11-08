@@ -118,40 +118,90 @@ internal class SpectrumAudioSink(
 ) : ForwardingAudioSink(sink) {
     private val analyzer = PcmSpectrumAnalyzer(spectrum)
     @Volatile private var inputFormat: Format? = null
+    private var outputStreamOffsetUs = 0L
+    private var pendingBuffer: ByteBuffer? = null
+    private var pendingBufferTimeUs = C.TIME_UNSET
+    private var pendingBufferStart = 0
+    private var capturedGeneration = Long.MIN_VALUE
 
     override fun configure(inputFormat: Format, specifiedBufferSize: Int, outputChannels: IntArray?) {
         super.configure(inputFormat, specifiedBufferSize, outputChannels)
         this.inputFormat = inputFormat
         analyzer.configure(inputFormat)
+        clearPendingBuffer()
+    }
+
+    override fun setOutputStreamOffsetUs(outputStreamOffsetUs: Long) {
+        this.outputStreamOffsetUs = outputStreamOffsetUs
+        super.setOutputStreamOffsetUs(outputStreamOffsetUs)
     }
 
     override fun handleBuffer(buffer: ByteBuffer, presentationTimeUs: Long, encodedAccessUnitCount: Int): Boolean {
-        if (spectrum.isCapturing) {
+        if (pendingBuffer !== buffer || pendingBufferTimeUs != presentationTimeUs) {
+            pendingBuffer = buffer
+            pendingBufferTimeUs = presentationTimeUs
+            pendingBufferStart = buffer.position()
+            capturedGeneration = Long.MIN_VALUE
+        }
+        // Media3 retries a partially written buffer. Observe each buffer only once per generation.
+        if (spectrum.isCapturing && capturedGeneration != spectrum.generation) {
+            capturedGeneration = spectrum.generation
             try {
-                inputFormat?.let { analyzer.capture(buffer, presentationTimeUs, it) }
+                inputFormat?.let { format ->
+                    val bytesPerFrame = when (format.pcmEncoding) {
+                        C.ENCODING_PCM_16BIT -> 2 * format.channelCount
+                        C.ENCODING_PCM_FLOAT -> 4 * format.channelCount
+                        else -> 0
+                    }
+                    val skippedFrames = if (bytesPerFrame > 0) (buffer.position() - pendingBufferStart) / bytesPerFrame else 0
+                    val mediaTimeUs = if (presentationTimeUs == C.TIME_UNSET || outputStreamOffsetUs == C.TIME_UNSET) C.TIME_UNSET
+                        else presentationTimeUs - outputStreamOffsetUs +
+                            if (format.sampleRate > 0) skippedFrames * 1_000_000L / format.sampleRate else 0L
+                    analyzer.capture(buffer, mediaTimeUs, format)
+                }
             } catch (_: RuntimeException) {
                 // A visualization failure must never interrupt audio output.
             }
         }
-        return super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        // Keep the original buffer and renderer timestamp untouched for audio output.
+        val consumed = super.handleBuffer(buffer, presentationTimeUs, encodedAccessUnitCount)
+        if (consumed) clearPendingBuffer()
+        return consumed
     }
 
     override fun handleDiscontinuity() {
         spectrum.clear()
         analyzer.reset()
+        clearPendingBuffer()
         super.handleDiscontinuity()
     }
 
     override fun flush() {
         spectrum.clear()
         analyzer.reset()
+        clearPendingBuffer()
         super.flush()
+    }
+
+    override fun reset() {
+        spectrum.clear()
+        analyzer.reset()
+        clearPendingBuffer()
+        inputFormat = null
+        super.reset()
     }
 
     override fun release() {
         spectrum.setCapturing(false, DEFAULT_INTERVAL_US)
         analyzer.reset()
+        clearPendingBuffer()
         super.release()
+    }
+
+    private fun clearPendingBuffer() {
+        pendingBuffer = null
+        pendingBufferTimeUs = C.TIME_UNSET
+        capturedGeneration = Long.MIN_VALUE
     }
 
     private companion object {
@@ -161,7 +211,7 @@ internal class SpectrumAudioSink(
 
 /** Fixed-size FFT; runs only while the full player visualizer is visible. */
 private class PcmSpectrumAnalyzer(private val spectrum: PlaybackSpectrum) {
-    private val samples = FloatArray(FFT_SIZE)
+    private var channelSamples = emptyArray<FloatArray>()
     private val real = FloatArray(FFT_SIZE)
     private val imaginary = FloatArray(FFT_SIZE)
     private val smooth = FloatArray(PLAYBACK_SPECTRUM_BANDS)
@@ -187,9 +237,12 @@ private class PcmSpectrumAnalyzer(private val spectrum: PlaybackSpectrum) {
         sampleRate = format.sampleRate
         channelCount = format.channelCount
         pcmEncoding = format.pcmEncoding
-        val supported = sampleRate > 0 && channelCount > 0 &&
+        val supported = sampleRate > 0 && channelCount in 1..8 &&
             (pcmEncoding == C.ENCODING_PCM_16BIT || pcmEncoding == C.ENCODING_PCM_FLOAT)
-        if (supported) configureBands() else {
+        if (supported) {
+            if (channelSamples.size != channelCount) channelSamples = Array(channelCount) { FloatArray(FFT_SIZE) }
+            configureBands()
+        } else {
             sampleRate = 0
             channelCount = 0
         }
@@ -224,33 +277,36 @@ private class PcmSpectrumAnalyzer(private val spectrum: PlaybackSpectrum) {
     private fun consume(input: java.nio.ShortBuffer, presentationTimeUs: Long, generation: Long) {
         var frameIndex = 0
         while (input.remaining() >= channelCount) {
-            var mono = 0f
-            repeat(channelCount) { mono += input.get() / 32768f }
-            append(mono / channelCount, presentationTimeUs, frameIndex++, generation)
+            beginSample(presentationTimeUs, frameIndex++)
+            for (channel in 0 until channelCount) channelSamples[channel][sampleCount] = input.get() / 32768f
+            finishSample(generation)
         }
     }
 
     private fun consume(input: java.nio.FloatBuffer, presentationTimeUs: Long, generation: Long) {
         var frameIndex = 0
         while (input.remaining() >= channelCount) {
-            var mono = 0f
-            repeat(channelCount) { mono += input.get().coerceIn(-1f, 1f) }
-            append(mono / channelCount, presentationTimeUs, frameIndex++, generation)
+            beginSample(presentationTimeUs, frameIndex++)
+            for (channel in 0 until channelCount) channelSamples[channel][sampleCount] = input.get().coerceIn(-1f, 1f)
+            finishSample(generation)
         }
     }
 
-    private fun append(value: Float, bufferTimeUs: Long, frameIndex: Int, generation: Long) {
+    private fun beginSample(bufferTimeUs: Long, frameIndex: Int) {
         if (sampleCount == 0) {
             windowStartUs = if (bufferTimeUs >= 0L) bufferTimeUs + frameIndex * 1_000_000L / sampleRate else C.TIME_UNSET
         }
-        samples[sampleCount++] = value
+    }
+
+    private fun finishSample(generation: Long) {
+        sampleCount++
         if (sampleCount != FFT_SIZE) return
 
         val frameStartUs = windowStartUs
         val frameTimeUs = if (frameStartUs >= 0L) frameStartUs + FFT_SIZE * 500_000L / sampleRate else C.TIME_UNSET
         calculateBands()
         if (frameTimeUs != C.TIME_UNSET) spectrum.publish(frameTimeUs, smooth, generation)
-        System.arraycopy(samples, FFT_HOP_SIZE, samples, 0, FFT_SIZE - FFT_HOP_SIZE)
+        for (samples in channelSamples) System.arraycopy(samples, FFT_HOP_SIZE, samples, 0, FFT_SIZE - FFT_HOP_SIZE)
         sampleCount = FFT_SIZE - FFT_HOP_SIZE
         windowStartUs = if (frameStartUs >= 0L) frameStartUs + FFT_HOP_SIZE * 1_000_000L / sampleRate else C.TIME_UNSET
     }
@@ -271,6 +327,17 @@ private class PcmSpectrumAnalyzer(private val spectrum: PlaybackSpectrum) {
     }
 
     private fun calculateBands() {
+        // Analyze the strongest complete channel; averaging stereo can cancel opposite phases.
+        var samples = channelSamples[0]
+        var strongestEnergy = -1f
+        for (channel in channelSamples) {
+            var energy = 0f
+            for (sample in channel) energy += sample * sample
+            if (energy > strongestEnergy) {
+                strongestEnergy = energy
+                samples = channel
+            }
+        }
         for (index in 0 until FFT_SIZE) {
             real[index] = samples[index] * hanning[index]
             imaginary[index] = 0f

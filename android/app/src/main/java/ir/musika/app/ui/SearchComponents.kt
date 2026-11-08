@@ -179,6 +179,7 @@ internal fun SearchDiscoveryTiles(onSearch: (String) -> Unit) {
                 pair.forEach { category ->
                     DiscoverMoodCard(category, onSearch, Modifier.weight(1f), 126.dp)
                 }
+                if (pair.size == 1) Spacer(Modifier.weight(1f).height(126.dp))
             }
         }
     }

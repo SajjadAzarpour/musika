@@ -30,6 +30,13 @@ interface MusicSource {
     suspend fun search(query: String): List<TrackCandidate>
     suspend fun resolve(candidate: TrackCandidate): List<ResolvedAudio>
 }
+
+/** A lightweight search endpoint for finding current releases without scoring
+ *  every result against a generic discovery phrase. */
+interface LatestMusicSource : MusicSource {
+    suspend fun searchLatest(query: String): List<TrackCandidate>
+}
+
 interface LyricsSearchSource {
     suspend fun searchByLyrics(phrase: String, candidatesToCheck: Int = 3): List<TrackCandidate>
 }

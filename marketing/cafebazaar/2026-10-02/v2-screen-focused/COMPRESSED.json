@@ -1,0 +1,54 @@
+{
+  "revision": "v2-screen-focused",
+  "format": "JPEG",
+  "encoder": "FFmpeg MJPEG qscale 2, optimal Huffman",
+  "max_bytes_exclusive": 1000000,
+  "same_pixel_dimensions_as_original_PNG": true,
+  "files": [
+    {
+      "name": "01-iranian-music.jpg",
+      "path": "compressed/01-iranian-music.jpg",
+      "width": 841,
+      "height": 1870,
+      "bytes": 188575,
+      "original_png_bytes": 1244152,
+      "sha256": "6791B7259BF592F3F62F26DA5C548026D25BD5BA5FAD32B4937D457B4B4E7C90"
+    },
+    {
+      "name": "02-lyrics-search.jpg",
+      "path": "compressed/02-lyrics-search.jpg",
+      "width": 841,
+      "height": 1870,
+      "bytes": 155011,
+      "original_png_bytes": 1122604,
+      "sha256": "E32E5D18C0939A619B28D938354ACA3E7D805314A7BA08DB318B5F77BA6B9110"
+    },
+    {
+      "name": "03-moods.jpg",
+      "path": "compressed/03-moods.jpg",
+      "width": 841,
+      "height": 1870,
+      "bytes": 364668,
+      "original_png_bytes": 1782108,
+      "sha256": "0FBE16181A1121E064775BA5548B6549593954F6A340F86B81A9A796DD5AD0CB"
+    },
+    {
+      "name": "04-player.jpg",
+      "path": "compressed/04-player.jpg",
+      "width": 841,
+      "height": 1870,
+      "bytes": 165627,
+      "original_png_bytes": 1231058,
+      "sha256": "8D02BA3DD74EE48FC809E9E879F8C2BB2A56820619EA0179A46D19F549B26D0A"
+    },
+    {
+      "name": "05-offline.jpg",
+      "path": "compressed/05-offline.jpg",
+      "width": 841,
+      "height": 1870,
+      "bytes": 175815,
+      "original_png_bytes": 1133037,
+      "sha256": "2BC7EE0113FFE8DC923DDF119C8FB622F83D619787C65BB9C5C45B398018C0B3"
+    }
+  ]
+}

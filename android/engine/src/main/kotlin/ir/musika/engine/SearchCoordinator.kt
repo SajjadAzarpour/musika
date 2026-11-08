@@ -18,7 +18,8 @@ class SearchCoordinator(
     private val staggerMs: Long = 350,
     private val sourceTimeoutMs: Long = 7_000,
     private val totalTimeoutMs: Long = 15_000,
-    private val minimumScore: Double = 1.0
+    private val minimumScore: Double = 1.0,
+    private val cachedAudio: (TrackCandidate) -> ResolvedAudio? = { null },
 ) {
     private val sourcesById = sources.associateBy { it.id }
 
@@ -37,7 +38,8 @@ class SearchCoordinator(
         return orderedSourceIds.map(sourcesById::getValue)
     }
 
-    /** Searches only the requested source window and leaves audio resolution until playback. */
+    /** Only playable results leave the source window. Page reads and audio probes
+     * share the same concurrency permit, including for lyrics and discovery. */
     fun searchPage(
         raw: String,
         sourceOffset: Int,
@@ -80,10 +82,12 @@ class SearchCoordinator(
                                 }
                                 for ((candidate, score) in matches) {
                                     ensureActive()
+                                    if (emittedCount.get() >= maxCandidates) break
                                     if (!emittedIds.add(candidate.provisionalId)) continue
+                                    val audio = resolvePlayable(source, candidate) ?: continue
                                     if (emittedCount.incrementAndGet() > maxCandidates) continue
                                     found.set(true)
-                                    send(SearchEvent.Candidate(candidate, score))
+                                    send(SearchEvent.Playable(audio, score))
                                 }
                                 true
                             }
@@ -91,6 +95,66 @@ class SearchCoordinator(
                         } catch (e: CancellationException) { throw e }
                         catch (e: Exception) {
                             // Failure payloads intentionally omit URLs, cookies, and search terms.
+                            send(SearchEvent.SourceFailed(source.id, e.javaClass.simpleName))
+                        }
+                    }
+                } }
+                workers.joinAll()
+            }
+        }
+        send(SearchEvent.Finished(found.get()))
+    }
+
+    /** A bounded, caller-randomized window of verified current releases. */
+    fun latestFromSites(
+        query: String,
+        orderedSourceIds: List<String>,
+        sourceOffset: Int = 0,
+        sourceLimit: Int = 24,
+        candidatesPerSource: Int = 4,
+        perSourceTimeoutMs: Long = 4_500,
+        pageTimeoutMs: Long = 12_000,
+        concurrencyOverride: Int = 3,
+        acceptCandidate: (TrackCandidate) -> Boolean = { true },
+    ): Flow<SearchEvent> = channelFlow {
+        require(sourceOffset >= 0 && sourceLimit > 0 && candidatesPerSource > 0)
+        require(perSourceTimeoutMs > 0 && pageTimeoutMs > 0)
+        require(concurrencyOverride in 1..6)
+        val normalizedQuery = PersianText.normalize(query).take(240)
+        val orderedSources = sourcesInOrder(orderedSourceIds)
+        val latestSources = orderedSources.filterIsInstance<LatestMusicSource>()
+        val pageSources = latestSources.drop(sourceOffset).take(sourceLimit)
+        send(SearchEvent.Started(pageSources.size))
+        if (normalizedQuery.isBlank() || pageSources.isEmpty()) {
+            send(SearchEvent.Finished(false))
+            return@channelFlow
+        }
+
+        val emittedIds = ConcurrentHashMap.newKeySet<String>()
+        val found = AtomicBoolean(false)
+        val gate = Semaphore(concurrencyOverride)
+        withTimeoutOrNull(pageTimeoutMs) {
+            supervisorScope {
+                val workers = pageSources.mapIndexed { index, source -> launch {
+                    delay((index / concurrencyOverride) * staggerMs)
+                    gate.withPermit {
+                        try {
+                            val inTime = withTimeoutOrNull(perSourceTimeoutMs) {
+                                var emitted = 0
+                                for (candidate in source.searchLatest(normalizedQuery).take(12).shuffled()) {
+                                    ensureActive()
+                                    if (emitted >= candidatesPerSource) break
+                                    if (!acceptCandidate(candidate) || !emittedIds.add(candidate.provisionalId)) continue
+                                    val audio = resolvePlayable(source, candidate) ?: continue
+                                    found.set(true)
+                                    emitted++
+                                    send(SearchEvent.Playable(audio, 1.0))
+                                }
+                                true
+                            }
+                            if (inTime == null) send(SearchEvent.SourceFailed(source.id, "timeout"))
+                        } catch (e: CancellationException) { throw e }
+                        catch (e: Exception) {
                             send(SearchEvent.SourceFailed(source.id, e.javaClass.simpleName))
                         }
                     }
@@ -123,17 +187,12 @@ class SearchCoordinator(
                                 for ((candidate, score) in candidates.take(4)) {
                                     ensureActive()
                                     if (score <= 0.0) continue
-                                    send(SearchEvent.Candidate(candidate, score))
                                     if (score < minimumScore) continue
-                                    for (option in source.resolve(candidate).take(3)) {
-                                        val audio = validate(option) ?: continue
-                                        if (!audio.validated) continue
-                                        found.set(true)
-                                        if (!firstPlayableOnly || won.compareAndSet(false, true)) {
-                                            send(SearchEvent.Playable(audio, score))
-                                            if (firstPlayableOnly) stop.complete(Unit)
-                                        }
-                                        break
+                                    val audio = resolvePlayable(source, candidate) ?: continue
+                                    found.set(true)
+                                    if (!firstPlayableOnly || won.compareAndSet(false, true)) {
+                                        send(SearchEvent.Playable(audio, score))
+                                        if (firstPlayableOnly) stop.complete(Unit)
                                     }
                                     if (firstPlayableOnly && won.get()) break
                                 }
@@ -154,5 +213,25 @@ class SearchCoordinator(
             }
         }
         send(SearchEvent.Finished(found.get()))
+    }
+
+    private suspend fun resolvePlayable(source: MusicSource, candidate: TrackCandidate): ResolvedAudio? {
+        if (candidate.isComingSoon) return null
+        cachedAudio(candidate)?.takeIf { it.validated }?.let { return it }
+        // One bad post or quality must not hide the rest of a site's results.
+        // The enclosing source/page deadlines still cancel every network call.
+        return withTimeoutOrNull(4_000) {
+            val options = try { source.resolve(candidate).take(3) }
+            catch (e: CancellationException) { throw e }
+            catch (e: Exception) { return@withTimeoutOrNull null }
+            for (option in options) {
+                val checked = try {
+                    withTimeoutOrNull(2_000) { validate(option) }
+                } catch (e: CancellationException) { throw e }
+                catch (e: Exception) { null }
+                if (checked?.validated == true) return@withTimeoutOrNull checked
+            }
+            null
+        }
     }
 }

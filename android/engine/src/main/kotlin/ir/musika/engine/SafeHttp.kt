@@ -57,16 +57,19 @@ class MemoryCookies : CookieJar {
     }
 }
 
-data class HttpPayload(val finalUrl: String, val status: Int, val headers: Headers, val bytes: ByteArray) {
+data class HttpPayload(
+    val finalUrl: String, val status: Int, val headers: Headers, val bytes: ByteArray,
+    val requestHeaders: Map<String, String> = emptyMap(),
+) {
     fun text(): String = bytes.toString(Charsets.UTF_8)
 }
 
-class SafeHttp(val scope: NetworkScope) {
+class SafeHttp(val scope: NetworkScope, retainCookies: Boolean = true) {
     val client: OkHttpClient = OkHttpClient.Builder()
         // Test scopes resolve through the system resolver so MockWebServer's
         // loopback address is reachable; production keeps the hardened DNS.
         .dns(if (scope.allowLoopbackHttp) Dns.SYSTEM else PublicDns)
-        .cookieJar(MemoryCookies())
+        .cookieJar(if (retainCookies) MemoryCookies() else CookieJar.NO_COOKIES)
         .followRedirects(false).followSslRedirects(false)
         .connectTimeout(6, TimeUnit.SECONDS).readTimeout(9, TimeUnit.SECONDS)
         .callTimeout(13, TimeUnit.SECONDS)
@@ -122,7 +125,10 @@ class SafeHttp(val scope: NetworkScope) {
                             if (n == -1) break
                             out.write(buffer, 0, n)
                         }
-                        val data = HttpPayload(it.request.url.toString(), it.code, it.headers, out.toByteArray())
+                        val effectiveHeaders = it.request.headers.names()
+                            .filter { name -> name.lowercase() in setOf("accept", "referer", "user-agent", "range", "if-range") }
+                            .associateWith { name -> it.request.header(name).orEmpty() }
+                        val data = HttpPayload(it.request.url.toString(), it.code, it.headers, out.toByteArray(), effectiveHeaders)
                         if (continuation.isActive) continuation.resume(data)
                     }
                 } catch (e: Exception) { if (continuation.isActive) continuation.resumeWithException(e) }

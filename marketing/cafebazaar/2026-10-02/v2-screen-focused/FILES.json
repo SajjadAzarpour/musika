@@ -1,0 +1,56 @@
+{
+  "revision": "v2-screen-focused",
+  "mode": "built-in image_gen",
+  "format": "PNG",
+  "native_output_preserved": true,
+  "review": {
+    "five_portrait_images": true,
+    "short_external_titles": true,
+    "large_front_facing_phone": true,
+    "minimal_plain_background": true,
+    "real_screen_features_reviewed": true,
+    "copied_files_sha256_verified": true
+  },
+  "files": [
+    {
+      "Name": "01-iranian-music.png",
+      "Width": 841,
+      "Height": 1870,
+      "Bytes": 1244152,
+      "SHA256": "BB172B0D43291ACDF31ED6E146DAA94A43D926BAA3D7EC45DEA7ED883D882C3B",
+      "path": "F:/Musica/marketing/cafebazaar/2026-10-02/v2-screen-focused/final/01-iranian-music.png"
+    },
+    {
+      "Name": "02-lyrics-search.png",
+      "Width": 841,
+      "Height": 1870,
+      "Bytes": 1122604,
+      "SHA256": "72C051F6E87C74DA2004C4998AD2A47EA7786325A70648E947929C7FBAD75DB1",
+      "path": "F:/Musica/marketing/cafebazaar/2026-10-02/v2-screen-focused/final/02-lyrics-search.png"
+    },
+    {
+      "Name": "03-moods.png",
+      "Width": 841,
+      "Height": 1870,
+      "Bytes": 1782108,
+      "SHA256": "1F35129C08519DA7177635BE843FC2A1643392642A5E31BE70C7C7A79125E35A",
+      "path": "F:/Musica/marketing/cafebazaar/2026-10-02/v2-screen-focused/final/03-moods.png"
+    },
+    {
+      "Name": "04-player.png",
+      "Width": 841,
+      "Height": 1870,
+      "Bytes": 1231058,
+      "SHA256": "6AE39901604ADBCC00EE201AE13A415845850E98574C68BF97A5B0D0C16B0FF6",
+      "path": "F:/Musica/marketing/cafebazaar/2026-10-02/v2-screen-focused/final/04-player.png"
+    },
+    {
+      "Name": "05-offline.png",
+      "Width": 841,
+      "Height": 1870,
+      "Bytes": 1133037,
+      "SHA256": "076F20BDF01BCB47032BCD4ED51538D4DEA14A500355967E7F60BDB6A8A2F477",
+      "path": "F:/Musica/marketing/cafebazaar/2026-10-02/v2-screen-focused/final/05-offline.png"
+    }
+  ]
+}
