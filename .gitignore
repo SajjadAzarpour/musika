@@ -15,3 +15,6 @@ local-maven-repo/
 # Logs and temp
 *.log
 __pycache__/
+
+# Files captured from a device during playback testing
+/device-shots/*.mp3
